@@ -77,7 +77,8 @@ token needed).
 - A display (the TV next to a Box) logs in with a display token that a manager creates in the CMS ("Open display"). It
   is tied to one Box, stored as a SHA-256 fingerprint only, shown once, revocable, and expires after 30 days unused.
   It is sent in the websocket's first message (`hello`), never in a URL.
-- A Box logs in with its Box key: made by a manager in the CMS, shown once, stored as a SHA-256 fingerprint only,
+- A Box logs in with its Box key: made by a manager in the CMS, 16 characters typeable by hand (Crockford base32,
+  80 bits; `SecretTokens.boxKeyHash` drops dashes/spaces and case and reads I/L/O as 1/1/0 before hashing), shown once, stored as a SHA-256 fingerprint only,
   one per Box (a new key replaces the old at once), removable. Sent as a Bearer token on `/box/**` and in the `hello` of `/ws/box`; it decides the
   Box, so a Box only reads its own experiences and media. The serial number is only a label (unique per Box), never a
   login.

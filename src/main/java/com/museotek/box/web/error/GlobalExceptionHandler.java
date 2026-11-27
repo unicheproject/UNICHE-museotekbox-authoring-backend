@@ -7,6 +7,9 @@ import com.museotek.box.domain.box.DuplicateSerialNumberException;
 import com.museotek.box.domain.box.ExperienceNotReadyException;
 import com.museotek.box.domain.box.ProjectNotInBoxOrgException;
 import com.museotek.box.domain.box.StartCardInUseException;
+import com.museotek.box.domain.collection.CollectionNameTakenException;
+import com.museotek.box.domain.collection.CollectionNotFoundException;
+import com.museotek.box.domain.collection.InvalidCollectionException;
 import com.museotek.box.domain.comment.CommentDeleteForbiddenException;
 import com.museotek.box.domain.comment.CommentHasRepliesException;
 import com.museotek.box.domain.comment.CommentNotFoundException;
@@ -260,6 +263,24 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorEnvelope handleInvalidScanObjectType(InvalidScanObjectTypeException e) {
         return new ErrorEnvelope("INVALID_SCAN_OBJECT_TYPE", e.getMessage(), List.of(), requestId());
+    }
+
+    @ExceptionHandler(CollectionNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorEnvelope handleCollectionNotFound(CollectionNotFoundException e) {
+        return new ErrorEnvelope("COLLECTION_NOT_FOUND", e.getMessage(), List.of(), requestId());
+    }
+
+    @ExceptionHandler(CollectionNameTakenException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorEnvelope handleCollectionNameTaken(CollectionNameTakenException e) {
+        return new ErrorEnvelope("COLLECTION_NAME_TAKEN", e.getMessage(), List.of(), requestId());
+    }
+
+    @ExceptionHandler(InvalidCollectionException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorEnvelope handleInvalidCollection(InvalidCollectionException e) {
+        return new ErrorEnvelope("INVALID_COLLECTION", e.getMessage(), List.of(), requestId());
     }
 
     @ExceptionHandler(CatalogueForbiddenException.class)

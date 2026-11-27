@@ -12,6 +12,7 @@ import com.museotek.box.application.scanobject.UpdateDraftUseCase;
 import com.museotek.box.application.scanobject.UpdatePrintedImageUseCase;
 import com.museotek.box.application.scanobject.UpdateThreeDPrintedObjectUseCase;
 import com.museotek.box.domain.scanobject.ScanObject;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -69,9 +71,14 @@ public class ScanObjectController {
         this.updateDraftUseCase = updateDraftUseCase;
     }
 
+    @Operation(summary = "List the organisation's cards",
+            description = "Optional collectionId: only the cards in that collection. "
+                    + "404 COLLECTION_NOT_FOUND if the organisation has no such collection.")
     @GetMapping
-    public List<ScanObjectResponse> listScanObjects(@PathVariable UUID orgId) {
-        List<ScanObject> scanObjects = listScanObjectsForOrgQuery.execute(orgId);
+    public List<ScanObjectResponse> listScanObjects(
+            @PathVariable UUID orgId, @RequestParam(required = false) Long collectionId
+    ) {
+        List<ScanObject> scanObjects = listScanObjectsForOrgQuery.execute(orgId, collectionId);
         return scanObjects.stream()
                 .map(ScanObjectResponse::from)
                 .toList();
