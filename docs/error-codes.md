@@ -100,7 +100,6 @@ Called by the Box with its Box key as `Authorization: Bearer <key>`. A manager m
 
 - `BOX_KEY_INVALID` (401): no key, or it is unknown, was replaced by a newer key, or was removed. The Box needs a new
   key from the CMS. A user's login token and the serial number are refused here too.
-- `EXPERIENCE_NOT_PUBLISHED` (404): the experience isn't (or is no longer) on this Box. Sync again.
 - `MEDIA_NOT_FOUND` (404): no experience on this Box uses the media.
 
 ## Display API (`/display/**`)

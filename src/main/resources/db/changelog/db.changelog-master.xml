@@ -24,5 +24,6 @@
     <include file="sql/17-display-session-org-name.sql" relativeToChangelogFile="true"/>
     <include file="sql/18-box-keys.sql" relativeToChangelogFile="true"/>
     <include file="sql/19-collections.sql" relativeToChangelogFile="true"/>
+    <include file="sql/20-card-sets.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

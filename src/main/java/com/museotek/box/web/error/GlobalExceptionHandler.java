@@ -1,12 +1,16 @@
 package com.museotek.box.web.error;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.museotek.box.application.authorization.PlatformAdminRequiredException;
 import com.museotek.box.application.orgaccess.OrgManagerRequiredException;
 import com.museotek.box.domain.box.BoxNotFoundException;
 import com.museotek.box.domain.box.DuplicateSerialNumberException;
 import com.museotek.box.domain.box.ExperienceNotReadyException;
 import com.museotek.box.domain.box.ProjectNotInBoxOrgException;
 import com.museotek.box.domain.box.StartCardInUseException;
+import com.museotek.box.domain.cardset.CardSetNameTakenException;
+import com.museotek.box.domain.cardset.CardSetNotFoundException;
+import com.museotek.box.domain.cardset.InvalidCardSetException;
 import com.museotek.box.domain.collection.CollectionNameTakenException;
 import com.museotek.box.domain.collection.CollectionNotFoundException;
 import com.museotek.box.domain.collection.InvalidCollectionException;
@@ -265,6 +269,24 @@ public class GlobalExceptionHandler {
         return new ErrorEnvelope("INVALID_SCAN_OBJECT_TYPE", e.getMessage(), List.of(), requestId());
     }
 
+    @ExceptionHandler(CardSetNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorEnvelope handleCardSetNotFound(CardSetNotFoundException e) {
+        return new ErrorEnvelope("SET_NOT_FOUND", e.getMessage(), List.of(), requestId());
+    }
+
+    @ExceptionHandler(CardSetNameTakenException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorEnvelope handleCardSetNameTaken(CardSetNameTakenException e) {
+        return new ErrorEnvelope("SET_NAME_TAKEN", e.getMessage(), List.of(), requestId());
+    }
+
+    @ExceptionHandler(InvalidCardSetException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorEnvelope handleInvalidCardSet(InvalidCardSetException e) {
+        return new ErrorEnvelope("INVALID_SET", e.getMessage(), List.of(), requestId());
+    }
+
     @ExceptionHandler(CollectionNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ErrorEnvelope handleCollectionNotFound(CollectionNotFoundException e) {
@@ -289,6 +311,13 @@ public class GlobalExceptionHandler {
         // Unlike 404/400 (expected, routine traffic), 403 is worth a security-audit trail.
         log.warn("Forbidden: {}", e.getMessage());
         return new ErrorEnvelope("FORBIDDEN", "You do not have access to this resource", List.of(), requestId());
+    }
+
+    @ExceptionHandler(PlatformAdminRequiredException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorEnvelope handlePlatformAdminRequired(PlatformAdminRequiredException e) {
+        log.warn("Forbidden: {}", e.getMessage());
+        return new ErrorEnvelope("FORBIDDEN", e.getMessage(), List.of(), requestId());
     }
 
     @ExceptionHandler(OrgManagerRequiredException.class)
