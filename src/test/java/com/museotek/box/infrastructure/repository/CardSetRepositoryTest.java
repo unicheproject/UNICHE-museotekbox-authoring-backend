@@ -32,6 +32,21 @@ class CardSetRepositoryTest {
     private CardSetRepository repository;
 
     @Test
+    void liquibaseSeedsTheColouredCardsSet_tenOfEachColour() {
+        CardSet seeded = repository.findAllByOrderByNameAsc().stream()
+                .filter(set -> set.getName().equals("Coloured cards"))
+                .findFirst().orElseThrow();
+
+        assertThat(seeded.getItems())
+                .extracting(CardSetItem::getKind, CardSetItem::getColour, CardSetItem::getQuantity)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(CardSetItemKind.COLOURED_CARD, CardColour.RED, 10),
+                        org.assertj.core.groups.Tuple.tuple(CardSetItemKind.COLOURED_CARD, CardColour.GREEN, 10),
+                        org.assertj.core.groups.Tuple.tuple(CardSetItemKind.COLOURED_CARD, CardColour.YELLOW, 10),
+                        org.assertj.core.groups.Tuple.tuple(CardSetItemKind.COLOURED_CARD, CardColour.WHITE, 10));
+    }
+
+    @Test
     void itemsAreStoredAndReadBackInOrder() {
         CardSet set = set("Colours", item("Red", CardColour.RED), item("Green", CardColour.GREEN), item("White", CardColour.WHITE));
         em.clear();
@@ -54,7 +69,7 @@ class CardSetRepositoryTest {
 
         assertThat(repository.findWithItemsById(set.getId()).orElseThrow().getItems())
                 .extracting(CardSetItem::getName).containsExactly("Yellow");
-        assertThat(itemRows()).isEqualTo(1L);
+        assertThat(itemRows(set.getId())).isEqualTo(1L);
     }
 
     @Test
@@ -65,7 +80,7 @@ class CardSetRepositoryTest {
         repository.delete(repository.findWithItemsById(set.getId()).orElseThrow());
         em.flush();
 
-        assertThat(itemRows()).isZero();
+        assertThat(itemRows(set.getId())).isZero();
     }
 
     @Test
@@ -75,7 +90,7 @@ class CardSetRepositoryTest {
         em.clear();
 
         assertThat(repository.existsByNameIgnoreCase("COLOURS")).isTrue();
-        assertThat(repository.findAllByOrderByNameAsc()).extracting(CardSet::getName).containsExactly("Animals", "Colours");
+        assertThat(repository.findAllByOrderByNameAsc()).extracting(CardSet::getName).containsExactly("Animals", "Coloured cards", "Colours");
         assertThatThrownBy(() -> set("colours", item("Red", CardColour.RED))).hasMessageContaining("uk_card_sets_name");
     }
 
@@ -87,8 +102,11 @@ class CardSetRepositoryTest {
         assertThatThrownBy(() -> set("Colours", bad)).hasMessageContaining("ck_card_set_items_quantity");
     }
 
-    private long itemRows() {
-        return (Long) em.getEntityManager().createNativeQuery("select count(*) from card_set_items").getSingleResult();
+    private long itemRows(Long setId) {
+        return (Long) em.getEntityManager()
+                .createNativeQuery("select count(*) from card_set_items where card_set_id = :setId")
+                .setParameter("setId", setId)
+                .getSingleResult();
     }
 
     private CardSet set(String name, CardSetItem... items) {

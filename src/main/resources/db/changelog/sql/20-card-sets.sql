@@ -30,3 +30,17 @@ CREATE TABLE card_set_items
 CREATE INDEX ix_card_set_items_set ON card_set_items (card_set_id);
 --rollback DROP TABLE card_set_items;
 --rollback DROP TABLE card_sets;
+
+--changeset museotekbox:0042-seed-coloured-cards-set
+--comment The first set in the catalogue: ten coloured cards of each colour. Inserted by name, not by a fixed id, so the id sequence stays in step for sets added later
+INSERT INTO card_sets (name, description, created_at, updated_at)
+VALUES ('Coloured cards', 'Ten cards of each colour: red, green, yellow and white', now(), now());
+INSERT INTO card_set_items (card_set_id, position, kind, name, quantity, colour)
+SELECT s.id, c.position, 'COLOURED_CARD', c.name, 10, c.colour
+FROM card_sets s
+CROSS JOIN (VALUES (0, 'Red card', 'RED'),
+                   (1, 'Green card', 'GREEN'),
+                   (2, 'Yellow card', 'YELLOW'),
+                   (3, 'White card', 'WHITE')) AS c (position, name, colour)
+WHERE s.name = 'Coloured cards';
+--rollback DELETE FROM card_sets WHERE name = 'Coloured cards';
