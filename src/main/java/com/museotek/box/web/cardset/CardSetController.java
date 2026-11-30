@@ -1,6 +1,6 @@
 package com.museotek.box.web.cardset;
 
-import com.museotek.box.application.cardset.CardSetItemInput;
+import com.museotek.box.application.carddesign.CardDesignInput;
 import com.museotek.box.application.cardset.CreateCardSetUseCase;
 import com.museotek.box.application.cardset.DeleteCardSetUseCase;
 import com.museotek.box.application.cardset.GetCardSetQuery;
@@ -29,7 +29,7 @@ import java.util.List;
 public class CardSetController {
 
     // Checked in CardSetRules (400 INVALID_SET), so the message says which item is wrong.
-    public record SetRequest(String name, String description, List<CardSetItemInput> items) {
+    public record SetRequest(String name, String description, List<CardDesignInput> items) {
     }
 
     private static final String BODY = "{\"name\", \"description\", \"items\": [{\"kind\", \"name\", \"quantity\", "

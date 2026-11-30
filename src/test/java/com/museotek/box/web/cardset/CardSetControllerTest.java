@@ -1,15 +1,16 @@
 package com.museotek.box.web.cardset;
 
 import com.museotek.box.application.authorization.PlatformAdminRequiredException;
-import com.museotek.box.application.cardset.CardSetItemInput;
+import com.museotek.box.application.carddesign.CardDesignInput;
 import com.museotek.box.application.cardset.CreateCardSetUseCase;
 import com.museotek.box.application.cardset.DeleteCardSetUseCase;
 import com.museotek.box.application.cardset.GetCardSetQuery;
 import com.museotek.box.application.cardset.ListCardSetsQuery;
 import com.museotek.box.application.cardset.UpdateCardSetUseCase;
+import com.museotek.box.domain.carddesign.CardDesign;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.cardset.CardSet;
 import com.museotek.box.domain.cardset.CardSetItem;
-import com.museotek.box.domain.cardset.CardSetItemKind;
 import com.museotek.box.domain.cardset.CardSetNameTakenException;
 import com.museotek.box.domain.cardset.CardSetNotFoundException;
 import com.museotek.box.domain.cardset.InvalidCardSetException;
@@ -52,8 +53,8 @@ class CardSetControllerTest {
 
     private static final String BODY = "{\"name\":\"Colours\",\"description\":\"Ten red cards\",\"items\":"
             + "[{\"kind\":\"COLOURED_CARD\",\"name\":\"Red card\",\"quantity\":10,\"colour\":\"RED\"}]}";
-    private static final List<CardSetItemInput> ITEMS =
-            List.of(new CardSetItemInput("COLOURED_CARD", "Red card", 10, "RED", null, null));
+    private static final List<CardDesignInput> ITEMS =
+            List.of(new CardDesignInput("COLOURED_CARD", "Red card", 10, "RED", null, null));
 
     @Test
     void list_answersTheSets_withOnlyEachItemsOwnDetail() throws Exception {
@@ -134,11 +135,11 @@ class CardSetControllerTest {
     }
 
     private static CardSet set() {
-        CardSetItem item = new CardSetItem();
-        item.setKind(CardSetItemKind.COLOURED_CARD);
-        item.setName("Red card");
-        item.setQuantity(10);
-        item.setColour(CardColour.RED);
+        CardDesign design = new CardDesign();
+        design.setKind(CardKind.COLOURED_CARD);
+        design.setName("Red card");
+        design.setColour(CardColour.RED);
+        CardSetItem item = CardSetItem.of(design, 10);
         CardSet set = new CardSet();
         set.setId(5L);
         set.setName("Colours");

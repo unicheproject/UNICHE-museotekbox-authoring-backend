@@ -1,6 +1,7 @@
 package com.museotek.box.application.cardset;
 
 import com.museotek.box.application.authorization.PlatformAdminGuard;
+import com.museotek.box.application.carddesign.CardDesignInput;
 import com.museotek.box.domain.cardset.CardSet;
 import com.museotek.box.domain.cardset.CardSetItem;
 import com.museotek.box.domain.cardset.CardSetNameTakenException;
@@ -31,7 +32,7 @@ public class UpdateCardSetUseCase {
     }
 
     @Transactional
-    public CardSet execute(Long setId, String name, String description, List<CardSetItemInput> items) {
+    public CardSet execute(Long setId, String name, String description, List<CardDesignInput> items) {
         platformAdminGuard.requirePlatformAdmin();
 
         CardSet set = cardSetRepository.findWithItemsById(setId)

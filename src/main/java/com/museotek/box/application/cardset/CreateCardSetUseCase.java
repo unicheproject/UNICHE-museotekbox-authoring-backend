@@ -1,6 +1,7 @@
 package com.museotek.box.application.cardset;
 
 import com.museotek.box.application.authorization.PlatformAdminGuard;
+import com.museotek.box.application.carddesign.CardDesignInput;
 import com.museotek.box.domain.cardset.CardSet;
 import com.museotek.box.domain.cardset.CardSetNameTakenException;
 import com.museotek.box.infrastructure.repository.CardSetRepository;
@@ -26,7 +27,7 @@ public class CreateCardSetUseCase {
     }
 
     @Transactional
-    public CardSet execute(String name, String description, List<CardSetItemInput> items) {
+    public CardSet execute(String name, String description, List<CardDesignInput> items) {
         platformAdminGuard.requirePlatformAdmin();
 
         String checkedName = CardSetRules.requireName(name);

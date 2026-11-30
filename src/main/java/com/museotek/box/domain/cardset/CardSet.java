@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * A set: one of the platform's ready-made bundles of cards, the same for every organisation and managed by platform
  * admins. It lists card designs with quantities ({@link CardSetItem}), not real cards: a real card belongs to one
- * organisation and has its own RFID tag. Only a catalogue for now; ordering a set comes later.
+ * organisation and has its own RFID tag. An organisation orders a set as a whole; the order copies its items.
  */
 @Entity
 @Table(name = "card_sets")

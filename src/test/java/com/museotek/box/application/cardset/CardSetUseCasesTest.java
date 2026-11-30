@@ -2,9 +2,10 @@ package com.museotek.box.application.cardset;
 
 import com.museotek.box.application.authorization.PlatformAdminGuard;
 import com.museotek.box.application.authorization.PlatformAdminRequiredException;
+import com.museotek.box.application.carddesign.CardDesignInput;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.cardset.CardSet;
 import com.museotek.box.domain.cardset.CardSetItem;
-import com.museotek.box.domain.cardset.CardSetItemKind;
 import com.museotek.box.domain.cardset.CardSetNameTakenException;
 import com.museotek.box.domain.cardset.CardSetNotFoundException;
 import com.museotek.box.domain.cardset.InvalidCardSetException;
@@ -38,9 +39,9 @@ class CardSetUseCasesTest {
     private static final Instant NOW = Instant.parse("2026-11-27T10:00:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
-    private static final CardSetItemInput RED = new CardSetItemInput("COLOURED_CARD", "Red card", 10, "RED", null, null);
-    private static final CardSetItemInput OWL = new CardSetItemInput("THREE_D_PRINTED_OBJECT", "Owl", 2, null, null, "owl.stl");
-    private static final CardSetItemInput MAP = new CardSetItemInput("PRINTED_IMAGE", "Old map", 1, null, "map.png", null);
+    private static final CardDesignInput RED = new CardDesignInput("COLOURED_CARD", "Red card", 10, "RED", null, null);
+    private static final CardDesignInput OWL = new CardDesignInput("THREE_D_PRINTED_OBJECT", "Owl", 2, null, null, "owl.stl");
+    private static final CardDesignInput MAP = new CardDesignInput("PRINTED_IMAGE", "Old map", 1, null, "map.png", null);
 
     private final PlatformAdminGuard platformAdminGuard = mock(PlatformAdminGuard.class);
     private final CardSetRepository cardSetRepository = mock(CardSetRepository.class);
@@ -60,13 +61,13 @@ class CardSetUseCasesTest {
         assertThat(set.getName()).isEqualTo("Colours starter");
         assertThat(set.getDescription()).isEqualTo("Ten red cards");
         assertThat(set.getItems())
-                .extracting(CardSetItem::getPosition, CardSetItem::getKind, CardSetItem::getQuantity)
-                .containsExactly(tuple(0, CardSetItemKind.COLOURED_CARD, 10),
-                        tuple(1, CardSetItemKind.THREE_D_PRINTED_OBJECT, 2),
-                        tuple(2, CardSetItemKind.PRINTED_IMAGE, 1));
-        assertThat(set.getItems().get(0).getColour()).isEqualTo(CardColour.RED);
-        assertThat(set.getItems().get(1).getModelRef()).isEqualTo("owl.stl");
-        assertThat(set.getItems().get(2).getImageUrl()).isEqualTo("map.png");
+                .extracting(CardSetItem::getPosition, item -> item.getDesign().getKind(), CardSetItem::getQuantity)
+                .containsExactly(tuple(0, CardKind.COLOURED_CARD, 10),
+                        tuple(1, CardKind.THREE_D_PRINTED_OBJECT, 2),
+                        tuple(2, CardKind.PRINTED_IMAGE, 1));
+        assertThat(set.getItems().get(0).getDesign().getColour()).isEqualTo(CardColour.RED);
+        assertThat(set.getItems().get(1).getDesign().getModelRef()).isEqualTo("owl.stl");
+        assertThat(set.getItems().get(2).getDesign().getImageUrl()).isEqualTo("map.png");
         assertThat(set.getItems()).allMatch(item -> item.getCardSet() == set);
         assertThat(set.getCreatedAt()).isEqualTo(NOW);
     }
@@ -94,28 +95,28 @@ class CardSetUseCasesTest {
 
     @Test
     void create_badSets_areRefused() {
-        assertInvalid(" ", List.of(RED), "needs a name");
-        assertInvalid("Colours", null, "at least one item");
-        assertInvalid("Colours", List.of(), "at least one item");
-        assertInvalid("Colours", Collections.nCopies(101, RED), "at most 100");
+        assertInvalid(" ", List.of(RED), "A set needs a name");
+        assertInvalid("Colours", null, "At least one item");
+        assertInvalid("Colours", List.of(), "At least one item");
+        assertInvalid("Colours", Collections.nCopies(101, RED), "At most 100");
         assertInvalid("Colours", Arrays.asList(RED, null), "Item 2 is empty");
     }
 
     @Test
     void create_badItems_areRefused_namingTheItem() {
-        assertInvalid("Colours", List.of(RED, new CardSetItemInput("DRAFT", "x", 1, null, null, null)), "Item 2: unknown kind DRAFT");
-        assertInvalid("Colours", List.of(new CardSetItemInput(null, "x", 1, "RED", null, null)), "needs a kind");
-        assertInvalid("Colours", List.of(new CardSetItemInput("COLOURED_CARD", " ", 1, "RED", null, null)), "needs a name");
-        assertInvalid("Colours", List.of(new CardSetItemInput("COLOURED_CARD", "x", 0, "RED", null, null)), "quantity");
-        assertInvalid("Colours", List.of(new CardSetItemInput("COLOURED_CARD", "x", null, "RED", null, null)), "quantity");
-        assertInvalid("Colours", List.of(new CardSetItemInput("COLOURED_CARD", "x", 10_001, "RED", null, null)), "quantity");
-        assertInvalid("Colours", List.of(new CardSetItemInput("COLOURED_CARD", "x", 1, null, null, null)), "needs a colour");
-        assertInvalid("Colours", List.of(new CardSetItemInput("COLOURED_CARD", "x", 1, "PINK", null, null)), "unknown colour PINK");
-        assertInvalid("Colours", List.of(new CardSetItemInput("COLOURED_CARD", "x", 1, "RED", "a.png", null)), "only a colour");
-        assertInvalid("Colours", List.of(new CardSetItemInput("PRINTED_IMAGE", "x", 1, null, " ", null)), "needs an imageUrl");
-        assertInvalid("Colours", List.of(new CardSetItemInput("PRINTED_IMAGE", "x", 1, "RED", "a.png", null)), "only an imageUrl");
-        assertInvalid("Colours", List.of(new CardSetItemInput("THREE_D_PRINTED_OBJECT", "x", 1, null, null, null)), "needs a modelRef");
-        assertInvalid("Colours", List.of(new CardSetItemInput("THREE_D_PRINTED_OBJECT", "x", 1, null, "a.png", "m")), "only a modelRef");
+        assertInvalid("Colours", List.of(RED, new CardDesignInput("DRAFT", "x", 1, null, null, null)), "Item 2: unknown kind DRAFT");
+        assertInvalid("Colours", List.of(new CardDesignInput(null, "x", 1, "RED", null, null)), "needs a kind");
+        assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", " ", 1, "RED", null, null)), "needs a name");
+        assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", 0, "RED", null, null)), "quantity");
+        assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", null, "RED", null, null)), "quantity");
+        assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", 10_001, "RED", null, null)), "quantity");
+        assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", 1, null, null, null)), "needs a colour");
+        assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", 1, "PINK", null, null)), "unknown colour PINK");
+        assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", 1, "RED", "a.png", null)), "only a colour");
+        assertInvalid("Colours", List.of(new CardDesignInput("PRINTED_IMAGE", "x", 1, null, " ", null)), "needs an imageUrl");
+        assertInvalid("Colours", List.of(new CardDesignInput("PRINTED_IMAGE", "x", 1, "RED", "a.png", null)), "only an imageUrl");
+        assertInvalid("Colours", List.of(new CardDesignInput("THREE_D_PRINTED_OBJECT", "x", 1, null, null, null)), "needs a modelRef");
+        assertInvalid("Colours", List.of(new CardDesignInput("THREE_D_PRINTED_OBJECT", "x", 1, null, "a.png", "m")), "only a modelRef");
     }
 
     @Test
@@ -126,7 +127,7 @@ class CardSetUseCasesTest {
 
         assertThat(updated.getName()).isEqualTo("Animals");
         assertThat(updated.getDescription()).isNull();
-        assertThat(updated.getItems()).extracting(CardSetItem::getName).containsExactly("Owl");
+        assertThat(updated.getItems()).extracting(item -> item.getDesign().getName()).containsExactly("Owl");
         assertThat(updated.getCreatedAt()).isEqualTo(CREATED);
         assertThat(updated.getUpdatedAt()).isEqualTo(NOW);
         verify(cardSetRepository).save(set);
@@ -175,7 +176,7 @@ class CardSetUseCasesTest {
         assertThatThrownBy(() -> delete.execute(5L)).isInstanceOf(CardSetNotFoundException.class);
     }
 
-    private void assertInvalid(String name, List<CardSetItemInput> items, String message) {
+    private void assertInvalid(String name, List<CardDesignInput> items, String message) {
         assertThatThrownBy(() -> create.execute(name, null, items))
                 .isInstanceOf(InvalidCardSetException.class)
                 .hasMessageContaining(message);

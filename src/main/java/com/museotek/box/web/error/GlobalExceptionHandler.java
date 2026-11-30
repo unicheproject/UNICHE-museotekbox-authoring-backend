@@ -27,6 +27,9 @@ import com.museotek.box.domain.media.MediaInUseException;
 import com.museotek.box.domain.media.MediaNotFoundException;
 import com.museotek.box.domain.media.MediaTooLargeException;
 import com.museotek.box.domain.media.UnsupportedMediaFileException;
+import com.museotek.box.domain.order.InvalidOrderException;
+import com.museotek.box.domain.order.OrderNotFoundException;
+import com.museotek.box.domain.order.OrderNotPendingException;
 import com.museotek.box.domain.publish.ExperienceNotPublishedException;
 import com.museotek.box.domain.publish.UnpublishedExperienceNotAssignableException;
 import com.museotek.box.domain.scanobject.DuplicateRfidTagException;
@@ -267,6 +270,24 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorEnvelope handleInvalidScanObjectType(InvalidScanObjectTypeException e) {
         return new ErrorEnvelope("INVALID_SCAN_OBJECT_TYPE", e.getMessage(), List.of(), requestId());
+    }
+
+    @ExceptionHandler(OrderNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorEnvelope handleOrderNotFound(OrderNotFoundException e) {
+        return new ErrorEnvelope("ORDER_NOT_FOUND", e.getMessage(), List.of(), requestId());
+    }
+
+    @ExceptionHandler(OrderNotPendingException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorEnvelope handleOrderNotPending(OrderNotPendingException e) {
+        return new ErrorEnvelope("ORDER_NOT_PENDING", e.getMessage(), List.of(), requestId());
+    }
+
+    @ExceptionHandler(InvalidOrderException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorEnvelope handleInvalidOrder(InvalidOrderException e) {
+        return new ErrorEnvelope("INVALID_ORDER", e.getMessage(), List.of(), requestId());
     }
 
     @ExceptionHandler(CardSetNotFoundException.class)

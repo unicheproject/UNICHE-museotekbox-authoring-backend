@@ -1,8 +1,9 @@
 package com.museotek.box.infrastructure.repository;
 
+import com.museotek.box.domain.carddesign.CardDesign;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.cardset.CardSet;
 import com.museotek.box.domain.cardset.CardSetItem;
-import com.museotek.box.domain.cardset.CardSetItemKind;
 import com.museotek.box.domain.scanobject.CardColour;
 import com.museotek.box.support.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
@@ -38,12 +39,12 @@ class CardSetRepositoryTest {
                 .findFirst().orElseThrow();
 
         assertThat(seeded.getItems())
-                .extracting(CardSetItem::getKind, CardSetItem::getColour, CardSetItem::getQuantity)
+                .extracting(item -> item.getDesign().getKind(), item -> item.getDesign().getColour(), CardSetItem::getQuantity)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(CardSetItemKind.COLOURED_CARD, CardColour.RED, 10),
-                        org.assertj.core.groups.Tuple.tuple(CardSetItemKind.COLOURED_CARD, CardColour.GREEN, 10),
-                        org.assertj.core.groups.Tuple.tuple(CardSetItemKind.COLOURED_CARD, CardColour.YELLOW, 10),
-                        org.assertj.core.groups.Tuple.tuple(CardSetItemKind.COLOURED_CARD, CardColour.WHITE, 10));
+                        org.assertj.core.groups.Tuple.tuple(CardKind.COLOURED_CARD, CardColour.RED, 10),
+                        org.assertj.core.groups.Tuple.tuple(CardKind.COLOURED_CARD, CardColour.GREEN, 10),
+                        org.assertj.core.groups.Tuple.tuple(CardKind.COLOURED_CARD, CardColour.YELLOW, 10),
+                        org.assertj.core.groups.Tuple.tuple(CardKind.COLOURED_CARD, CardColour.WHITE, 10));
     }
 
     @Test
@@ -53,8 +54,8 @@ class CardSetRepositoryTest {
 
         CardSet read = repository.findWithItemsById(set.getId()).orElseThrow();
 
-        assertThat(read.getItems()).extracting(CardSetItem::getName).containsExactly("Red", "Green", "White");
-        assertThat(read.getItems().get(1).getColour()).isEqualTo(CardColour.GREEN);
+        assertThat(read.getItems()).extracting(item -> item.getDesign().getName()).containsExactly("Red", "Green", "White");
+        assertThat(read.getItems().get(1).getDesign().getColour()).isEqualTo(CardColour.GREEN);
     }
 
     @Test
@@ -68,7 +69,7 @@ class CardSetRepositoryTest {
         em.clear();
 
         assertThat(repository.findWithItemsById(set.getId()).orElseThrow().getItems())
-                .extracting(CardSetItem::getName).containsExactly("Yellow");
+                .extracting(item -> item.getDesign().getName()).containsExactly("Yellow");
         assertThat(itemRows(set.getId())).isEqualTo(1L);
     }
 
@@ -119,11 +120,10 @@ class CardSetRepositoryTest {
     }
 
     private static CardSetItem item(String name, CardColour colour) {
-        CardSetItem item = new CardSetItem();
-        item.setKind(CardSetItemKind.COLOURED_CARD);
-        item.setName(name);
-        item.setQuantity(3);
-        item.setColour(colour);
-        return item;
+        CardDesign design = new CardDesign();
+        design.setKind(CardKind.COLOURED_CARD);
+        design.setName(name);
+        design.setColour(colour);
+        return CardSetItem.of(design, 3);
     }
 }
