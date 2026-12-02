@@ -1,9 +1,11 @@
 package com.museotek.box.web.scanobject;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.museotek.box.application.scanobject.CreateScanObjectUseCase;
 import com.museotek.box.application.scanobject.DeleteScanObjectUseCase;
 import com.museotek.box.application.scanobject.GetScanObjectQuery;
 import com.museotek.box.application.scanobject.ListScanObjectsForOrgQuery;
+import com.museotek.box.application.scanobject.ScanObjectRules;
 import com.museotek.box.application.scanobject.UpdateScanObjectUseCase;
 import com.museotek.box.domain.scanobject.ScanObject;
 import io.swagger.v3.oas.annotations.Operation;
@@ -60,6 +62,25 @@ public class ScanObjectController {
                 .toList();
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record TypeRule(boolean required, List<String> values, String description) {
+    }
+
+    public record KindResponse(String kind, TypeRule type) {
+    }
+
+    // The same for every organisation; orgId is only there because of the controller's path.
+    @Operation(summary = "List the scan object kinds",
+            description = "Each kind with its type rule: required, values (the closed list of allowed types, for "
+                    + "COLOURED_CARD and ACTION_ROLE) and a description. Built from the same rules that check a scan object.")
+    @GetMapping("/kinds")
+    public List<KindResponse> listKinds(@PathVariable UUID orgId) {
+        return ScanObjectRules.kinds().stream()
+                .map(rule -> new KindResponse(rule.kind().name(),
+                        new TypeRule(rule.typeRequired(), rule.values(), rule.description())))
+                .toList();
+    }
+
     @GetMapping("/{scanObjectId}")
     public ScanObjectResponse getScanObject(@PathVariable UUID orgId, @PathVariable Long scanObjectId) {
         ScanObject scanObject = getScanObjectQuery.execute(orgId, scanObjectId);
@@ -73,9 +94,10 @@ public class ScanObjectController {
     }
 
     @Operation(summary = "Add a scan object",
-            description = "kind: COLOURED_CARD, PRINTED_IMAGE, THREE_D_PRINTED_OBJECT or DRAFT. type must fit the kind: a colour "
-                    + "(RED, GREEN, YELLOW, WHITE) for a coloured card, the image URL or model reference otherwise (never a colour), "
-                    + "empty for a draft. 400 INVALID_SCAN_OBJECT if not.")
+            description = "kind: COLOURED_CARD, PRINTED_IMAGE, THREE_D_PRINTED_OBJECT, ACTION_ROLE or DRAFT. type must fit the kind: "
+                    + "a colour (RED, GREEN, YELLOW, WHITE) for a coloured card, an action role (EXIT, RIGHT, WRONG, A, B, C) for "
+                    + "ACTION_ROLE, the image URL or model reference otherwise (never a colour or action role), empty for a draft. "
+                    + "400 INVALID_SCAN_OBJECT if not. GET /kinds lists the same rules.")
     @PostMapping
     public ResponseEntity<ScanObjectResponse> createScanObject(@PathVariable UUID orgId, @Valid @RequestBody ScanObjectRequest request) {
         ScanObject created = createScanObjectUseCase.execute(orgId, request.kind(), request.type(), request.rfidTag(), request.scanObjectTypeId());

@@ -105,6 +105,7 @@ class CardSetUseCasesTest {
     @Test
     void create_badItems_areRefused_namingTheItem() {
         assertInvalid("Colours", List.of(RED, new CardDesignInput("DRAFT", "x", 1, null, null, null)), "Item 2: unknown kind DRAFT");
+        assertInvalid("Colours", List.of(RED, new CardDesignInput("ACTION_ROLE", "x", 1, null, null, null)), "Item 2: unknown kind ACTION_ROLE");
         assertInvalid("Colours", List.of(new CardDesignInput(null, "x", 1, "RED", null, null)), "needs a kind");
         assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", " ", 1, "RED", null, null)), "needs a name");
         assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", 0, "RED", null, null)), "quantity");

@@ -71,6 +71,32 @@ class ScanObjectRulesTest {
     }
 
     @Test
+    void actionRole_takesAFixedCard_storedInCapitals() {
+        assertThat(ScanObjectRules.requireType(CardKind.ACTION_ROLE, "EXIT")).isEqualTo("EXIT");
+        assertThat(ScanObjectRules.requireType(CardKind.ACTION_ROLE, " right ")).isEqualTo("RIGHT");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RED", "MAYBE", ""})
+    void actionRole_withoutAFixedCard_isRejected(String type) {
+        assertThatThrownBy(() -> ScanObjectRules.requireType(CardKind.ACTION_ROLE, type))
+                .isInstanceOf(InvalidScanObjectException.class).hasMessageContaining("An action role's type is one of");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CardKind.class, names = {"PRINTED_IMAGE", "THREE_D_PRINTED_OBJECT"})
+    void imageAndModel_canNotBeAActionRole(CardKind kind) {
+        assertThatThrownBy(() -> ScanObjectRules.requireType(kind, "exit"))
+                .isInstanceOf(InvalidScanObjectException.class).hasMessageContaining("only an ACTION_ROLE");
+    }
+
+    @Test
+    void colouredCard_canNotBeAActionRole() {
+        assertThatThrownBy(() -> ScanObjectRules.requireType(CardKind.COLOURED_CARD, "EXIT"))
+                .isInstanceOf(InvalidScanObjectException.class);
+    }
+
+    @Test
     void draft_hasNoType() {
         assertThat(ScanObjectRules.requireType(CardKind.DRAFT, null)).isNull();
         assertThat(ScanObjectRules.requireType(CardKind.DRAFT, " ")).isNull();

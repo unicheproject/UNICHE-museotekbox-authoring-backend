@@ -102,7 +102,7 @@ public class FulfilOrderUseCase {
             case COLOURED_CARD -> design.getColour().name();
             case PRINTED_IMAGE -> design.getImageUrl();
             case THREE_D_PRINTED_OBJECT -> design.getModelRef();
-            case DRAFT -> throw new IllegalStateException("An order line is never a draft");
+            case ACTION_ROLE, DRAFT -> throw new IllegalStateException("An order line is never " + design.getKind());
         });
         card.setOrgId(order.getOrgId());
         return card;

@@ -28,5 +28,7 @@
     <include file="sql/21-card-orders.sql" relativeToChangelogFile="true"/>
     <include file="sql/22-card-order-set.sql" relativeToChangelogFile="true"/>
     <include file="sql/23-scan-object-type.sql" relativeToChangelogFile="true"/>
+    <include file="sql/24-reusable-kind.sql" relativeToChangelogFile="true"/>
+    <include file="sql/25-action-role-kind.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

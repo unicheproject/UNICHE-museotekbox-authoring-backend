@@ -18,8 +18,8 @@ public final class CardDesignRules {
     public static final int MAX_LINES = 100;
     public static final int MAX_QUANTITY = 10_000;
     private static final int MAX_TEXT_LENGTH = 255;
-    private static final List<CardKind> PHYSICAL_KINDS =
-            Arrays.stream(CardKind.values()).filter(CardKind::isPhysical).toList();
+    private static final List<CardKind> ORDERABLE_KINDS =
+            Arrays.stream(CardKind.values()).filter(CardKind::isOrderable).toList();
 
     private CardDesignRules() {
     }
@@ -73,24 +73,24 @@ public final class CardDesignRules {
                 }
                 design.setModelRef(text(input.modelRef(), where + " needs a modelRef", where + ": modelRef", invalid));
             }
-            case DRAFT -> throw new IllegalStateException("kind() lets physical kinds only through");
+            case ACTION_ROLE, DRAFT -> throw new IllegalStateException("kind() lets orderable kinds only through");
         }
         return new CardDesignLine(design, input.quantity());
     }
 
     private static CardKind kind(String kind, String where, Function<String, RuntimeException> invalid) {
         if (kind == null) {
-            throw invalid.apply(where + " needs a kind: " + PHYSICAL_KINDS);
+            throw invalid.apply(where + " needs a kind: " + ORDERABLE_KINDS);
         }
         try {
             CardKind parsed = CardKind.valueOf(kind);
-            if (parsed.isPhysical()) {
+            if (parsed.isOrderable()) {
                 return parsed;
             }
         } catch (IllegalArgumentException e) {
             // reported below
         }
-        throw invalid.apply(where + ": unknown kind " + kind + ", expected one of " + PHYSICAL_KINDS);
+        throw invalid.apply(where + ": unknown kind " + kind + ", expected one of " + ORDERABLE_KINDS);
     }
 
     private static CardColour colour(String colour, String where, Function<String, RuntimeException> invalid) {
