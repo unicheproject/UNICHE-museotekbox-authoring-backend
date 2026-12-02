@@ -2,9 +2,8 @@ package com.museotek.box.infrastructure.security;
 
 import com.museotek.box.infrastructure.repository.UserRepository;
 import com.museotek.box.support.FakeIdentityProvider;
+import com.museotek.box.support.FakeIdentityProviderConfiguration;
 import com.museotek.box.support.TestcontainersConfiguration;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -12,8 +11,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -50,35 +47,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * from the unreachable Catalogue call) proves it let the request through.
  */
 @SpringBootTest
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, FakeIdentityProviderConfiguration.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class SecurityIntegrationTest {
 
     private static final String REQUIRED_AUDIENCE = "uniche-platform";
 
-    private static FakeIdentityProvider idp;
+    private static final FakeIdentityProvider idp = FakeIdentityProvider.shared();
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private UserRepository userRepository;
-
-    @BeforeAll
-    static void startFakeIdp() {
-        idp = FakeIdentityProvider.start();
-    }
-
-    @AfterAll
-    static void stopFakeIdp() {
-        idp.stop();
-    }
-
-    @DynamicPropertySource
-    static void wireIssuer(DynamicPropertyRegistry registry) {
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> idp.issuerUri());
-    }
 
     private String validUserJwt(String subject) {
         Date now = new Date();

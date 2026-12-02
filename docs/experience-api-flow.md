@@ -14,7 +14,7 @@ Box. All paths start with `/api/v1`.
 
 | Step | The user | Call |
 |---|---|---|
-| 1 | Opens "Create an experience" and needs the card list | `GET /organisations/{orgId}/scan-object-types` |
+| 1 | Opens "Create an experience" and needs the card list | `GET /organisations/{orgId}/scan-objects/kinds` and `GET /organisations/{orgId}/scan-objects` (see `frontend-cards.md`) |
 | 2 | Clicks **Create experience** (name) | `POST /organisations/{orgId}/projects` → returns the project `id` |
 | 3 | First save: where it plays, the starting flow, the first activity | `PUT /projects/{id}/experience` with `If-Match: "0"` |
 | 4 | Opens the editor later | `GET /projects/{id}/experience` → body + `ETag` |
@@ -49,6 +49,7 @@ Content-Type: application/json
   "scenes": [
     {
       "sceneKey": "1", "name": "Welcome", "position": 0, "isStart": true,
+      "startCard": { "kind": "COLOURED_CARD", "type": "RED" },
       "blocks": [ { "blockKey": "1", "type": "TEXT", "position": 0, "content": { "text": "Welcome" } } ],
       "rules": [
         { "ruleKey": "1", "position": 0,
@@ -74,8 +75,20 @@ Content-Type: application/json
 ```
 
 The response is `200` with `ETag: "1"`: the same document as stored, plus `version` and
-the next free keys (`nextSceneSeq`, `nextBlockSeq`, `nextRuleSeq`). To test a `SCAN`
-rule, use a real `scanObjectTypeId` from step 1.
+the next free keys (`nextSceneSeq`, `nextBlockSeq`, `nextRuleSeq`).
+
+## Cards in an experience
+
+The start card and a `SCAN` rule's card are a **kind and type**, not one particular card:
+`{ "kind": "COLOURED_CARD", "type": "RED" }` means any red card. Example `SCAN` rule:
+
+```json
+{ "ruleKey": "3", "position": 1,
+  "trigger": { "type": "SCAN", "card": { "kind": "ACTION_ROLE", "type": "RIGHT" } },
+  "effects": [], "destination": { "type": "END" } }
+```
+
+The allowed kinds and types, and the errors when they don't fit, are in `frontend-cards.md`.
 
 ## Media in an experience
 

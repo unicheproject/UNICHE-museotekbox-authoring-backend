@@ -48,6 +48,21 @@ public final class FakeIdentityProvider {
         this.publicKey = publicKey;
     }
 
+    private static FakeIdentityProvider shared;
+
+    /**
+     * The one fake IdP for the whole test run. Every {@code @SpringBootTest} points at the same issuer, so Spring
+     * can reuse its application context between test classes instead of booting the app again. Never stopped by a
+     * test (a cached context still verifies tokens against it); it goes when the test JVM exits.
+     */
+    public static synchronized FakeIdentityProvider shared() {
+        if (shared == null) {
+            shared = start();
+            Runtime.getRuntime().addShutdownHook(new Thread(shared::stop));
+        }
+        return shared;
+    }
+
     public static FakeIdentityProvider start() {
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");

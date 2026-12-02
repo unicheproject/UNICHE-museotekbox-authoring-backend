@@ -13,6 +13,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,7 +65,8 @@ class DisplaySessionRepositoryTest {
     void deletingTheBoxsSessionsFirst_letsTheBoxBeDeleted() {
         Box box = box("A");
         DisplaySession live = session(box, "live", NOW, NOW.plus(Duration.ofDays(1)));
-        session(box, "revoked", NOW, NOW.plus(Duration.ofDays(1))).setRevokedAt(NOW);
+        DisplaySession revoked = session(box, "revoked", NOW, NOW.plus(Duration.ofDays(1)));
+        revoked.setRevokedAt(NOW);
         em.flush();
 
         assertThat(sessionRepository.findNotRevokedIds(box.getId())).containsExactly(live.getId());
@@ -73,7 +75,8 @@ class DisplaySessionRepositoryTest {
         em.flush();
 
         assertThat(boxRepository.findById(box.getId())).isEmpty();
-        assertThat(sessionRepository.count()).isZero();
+        // Only this box's sessions: the test database is shared with other test classes.
+        assertThat(sessionRepository.findAllById(List.of(live.getId(), revoked.getId()))).isEmpty();
     }
 
     private Box box(String name) {

@@ -13,9 +13,8 @@ import com.museotek.box.infrastructure.repository.DisplaySessionRepository;
 import com.museotek.box.infrastructure.repository.ProjectRepository;
 import com.museotek.box.player.socket.DisplaySocketIntegrationTest.Client;
 import com.museotek.box.support.FakeIdentityProvider;
+import com.museotek.box.support.FakeIdentityProviderConfiguration;
 import com.museotek.box.support.TestcontainersConfiguration;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,8 +22,6 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketHttpHeaders;
@@ -44,11 +41,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * offline in the database, hears about its display and about syncing, and is closed when its key is replaced.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, FakeIdentityProviderConfiguration.class})
 @ActiveProfiles("test")
 class BoxSocketIntegrationTest {
 
-    private static FakeIdentityProvider idp;
+    private static final FakeIdentityProvider idp = FakeIdentityProvider.shared();
 
     @LocalServerPort
     private int port;
@@ -63,21 +60,6 @@ class BoxSocketIntegrationTest {
     private ApplicationEventPublisher events;
     @Autowired
     private TransactionTemplate transactionTemplate;
-
-    @BeforeAll
-    static void startFakeIdp() {
-        idp = FakeIdentityProvider.start();
-    }
-
-    @AfterAll
-    static void stopFakeIdp() {
-        idp.stop();
-    }
-
-    @DynamicPropertySource
-    static void wireIssuer(DynamicPropertyRegistry registry) {
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> idp.issuerUri());
-    }
 
     private record KeyedBox(Long id, String key) {
     }

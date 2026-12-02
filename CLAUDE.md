@@ -146,6 +146,15 @@ uploads limited by size, type and content (magic bytes); deliberate CORS. Report
 - Controllers: MockMvc `standaloneSetup` with `GlobalExceptionHandler`, use cases mocked.
 - Queries and mappings: `@DataJpaTest` on Testcontainers Postgres with `@ActiveProfiles("test")`, never an in-memory
   database.
+- All database tests share **one** Postgres container for the whole run (`TestcontainersConfiguration`), and the
+  `@SpringBootTest` integration tests commit their rows. So a test must never assume an empty table: no
+  `count()`/`findAll()` over a whole table, and no fixed values in unique columns (serial numbers, RFID tags, names).
+  Check only the rows the test itself created (by id or its own random org), and use random values
+  (`"SN-" + UUID.randomUUID()`).
+- `@SpringBootTest`s share their application context: copy the annotations of an existing one (MockMvc or
+  `RANDOM_PORT`), with `@Import({TestcontainersConfiguration.class, FakeIdentityProviderConfiguration.class})` and
+  `FakeIdentityProvider.shared()`. No per-class `@DynamicPropertySource`, `@MockitoBean` or extra config: each one
+  boots the whole app again (~30 s).
 - Count tests after `rm -rf target/surefire-reports`, or stale reports are counted twice.
 
 ## 10. Commands

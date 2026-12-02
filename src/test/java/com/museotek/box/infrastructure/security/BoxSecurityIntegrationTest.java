@@ -4,9 +4,8 @@ import com.museotek.box.application.secret.SecretTokens;
 import com.museotek.box.domain.box.Box;
 import com.museotek.box.infrastructure.repository.BoxRepository;
 import com.museotek.box.support.FakeIdentityProvider;
+import com.museotek.box.support.FakeIdentityProviderConfiguration;
 import com.museotek.box.support.TestcontainersConfiguration;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -14,8 +13,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
@@ -32,32 +29,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * its own experiences and media.
  */
 @SpringBootTest
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, FakeIdentityProviderConfiguration.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class BoxSecurityIntegrationTest {
 
-    private static FakeIdentityProvider idp;
+    private static final FakeIdentityProvider idp = FakeIdentityProvider.shared();
 
     @Autowired
     private MockMvc mockMvc;
     @Autowired
     private BoxRepository boxRepository;
-
-    @BeforeAll
-    static void startFakeIdp() {
-        idp = FakeIdentityProvider.start();
-    }
-
-    @AfterAll
-    static void stopFakeIdp() {
-        idp.stop();
-    }
-
-    @DynamicPropertySource
-    static void wireIssuer(DynamicPropertyRegistry registry) {
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> idp.issuerUri());
-    }
 
     private record KeyedBox(Box box, String key) {
     }
