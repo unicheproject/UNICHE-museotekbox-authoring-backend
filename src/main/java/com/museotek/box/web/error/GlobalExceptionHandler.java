@@ -34,6 +34,7 @@ import com.museotek.box.domain.publish.ExperienceNotPublishedException;
 import com.museotek.box.domain.publish.UnpublishedExperienceNotAssignableException;
 import com.museotek.box.domain.scanobject.DuplicateRfidTagException;
 import com.museotek.box.domain.scanobject.ExitCardTypeTakenException;
+import com.museotek.box.domain.scanobject.InvalidScanObjectException;
 import com.museotek.box.domain.scanobject.InvalidScanObjectTypeException;
 import com.museotek.box.domain.scanobject.ScanObjectNotFoundException;
 import com.museotek.box.domain.scanobject.ScanObjectTypeInUseException;
@@ -318,6 +319,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorEnvelope handleCollectionNameTaken(CollectionNameTakenException e) {
         return new ErrorEnvelope("COLLECTION_NAME_TAKEN", e.getMessage(), List.of(), requestId());
+    }
+
+    @ExceptionHandler(InvalidScanObjectException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorEnvelope handleInvalidScanObject(InvalidScanObjectException e) {
+        return new ErrorEnvelope("INVALID_SCAN_OBJECT", e.getMessage(), List.of(), requestId());
     }
 
     @ExceptionHandler(InvalidCollectionException.class)

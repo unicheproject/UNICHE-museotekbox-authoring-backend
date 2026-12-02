@@ -18,6 +18,8 @@ public final class CardDesignRules {
     public static final int MAX_LINES = 100;
     public static final int MAX_QUANTITY = 10_000;
     private static final int MAX_TEXT_LENGTH = 255;
+    private static final List<CardKind> PHYSICAL_KINDS =
+            Arrays.stream(CardKind.values()).filter(CardKind::isPhysical).toList();
 
     private CardDesignRules() {
     }
@@ -71,19 +73,24 @@ public final class CardDesignRules {
                 }
                 design.setModelRef(text(input.modelRef(), where + " needs a modelRef", where + ": modelRef", invalid));
             }
+            case DRAFT -> throw new IllegalStateException("kind() lets physical kinds only through");
         }
         return new CardDesignLine(design, input.quantity());
     }
 
     private static CardKind kind(String kind, String where, Function<String, RuntimeException> invalid) {
         if (kind == null) {
-            throw invalid.apply(where + " needs a kind: " + Arrays.toString(CardKind.values()));
+            throw invalid.apply(where + " needs a kind: " + PHYSICAL_KINDS);
         }
         try {
-            return CardKind.valueOf(kind);
+            CardKind parsed = CardKind.valueOf(kind);
+            if (parsed.isPhysical()) {
+                return parsed;
+            }
         } catch (IllegalArgumentException e) {
-            throw invalid.apply(where + ": unknown kind " + kind + ", expected one of " + Arrays.toString(CardKind.values()));
+            // reported below
         }
+        throw invalid.apply(where + ": unknown kind " + kind + ", expected one of " + PHYSICAL_KINDS);
     }
 
     private static CardColour colour(String colour, String where, Function<String, RuntimeException> invalid) {

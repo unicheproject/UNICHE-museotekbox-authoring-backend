@@ -9,10 +9,7 @@ import com.museotek.box.domain.order.CardOrderItem;
 import com.museotek.box.domain.order.CardOrderStatus;
 import com.museotek.box.domain.order.OrderNotFoundException;
 import com.museotek.box.domain.order.OrderNotPendingException;
-import com.museotek.box.domain.scanobject.ColouredCard;
-import com.museotek.box.domain.scanobject.PrintedImage;
 import com.museotek.box.domain.scanobject.ScanObject;
-import com.museotek.box.domain.scanobject.ThreeDPrintedObject;
 import com.museotek.box.infrastructure.repository.CardOrderRepository;
 import com.museotek.box.infrastructure.repository.ScanObjectCollectionRepository;
 import com.museotek.box.infrastructure.repository.ScanObjectRepository;
@@ -99,23 +96,14 @@ public class FulfilOrderUseCase {
     }
 
     private static ScanObject card(CardOrder order, CardDesign design) {
-        ScanObject card = switch (design.getKind()) {
-            case COLOURED_CARD -> {
-                ColouredCard coloured = new ColouredCard();
-                coloured.setType(design.getColour().name());
-                yield coloured;
-            }
-            case PRINTED_IMAGE -> {
-                PrintedImage image = new PrintedImage();
-                image.setType(design.getImageUrl());
-                yield image;
-            }
-            case THREE_D_PRINTED_OBJECT -> {
-                ThreeDPrintedObject model = new ThreeDPrintedObject();
-                model.setType(design.getModelRef());
-                yield model;
-            }
-        };
+        ScanObject card = new ScanObject();
+        card.setKind(design.getKind());
+        card.setType(switch (design.getKind()) {
+            case COLOURED_CARD -> design.getColour().name();
+            case PRINTED_IMAGE -> design.getImageUrl();
+            case THREE_D_PRINTED_OBJECT -> design.getModelRef();
+            case DRAFT -> throw new IllegalStateException("An order line is never a draft");
+        });
         card.setOrgId(order.getOrgId());
         return card;
     }

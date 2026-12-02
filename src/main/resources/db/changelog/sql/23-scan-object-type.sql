@@ -23,3 +23,8 @@ ALTER TABLE scan_objects DROP COLUMN reusable;
 --rollback INSERT INTO three_d_printed_objects (id, model_ref) SELECT id, type FROM scan_objects WHERE kind = 'THREE_D_PRINTED_OBJECT';
 --rollback INSERT INTO drafts (id) SELECT id FROM scan_objects WHERE kind = 'DRAFT';
 --rollback ALTER TABLE scan_objects DROP COLUMN type;
+
+--changeset museotekbox:0046-scan-object-kind-check
+--comment kind is now a plain enum column (no more inheritance); the database also refuses unknown kinds
+ALTER TABLE scan_objects ADD CONSTRAINT ck_scan_objects_kind CHECK (kind IN ('COLOURED_CARD', 'PRINTED_IMAGE', 'THREE_D_PRINTED_OBJECT', 'DRAFT'));
+--rollback ALTER TABLE scan_objects DROP CONSTRAINT ck_scan_objects_kind;

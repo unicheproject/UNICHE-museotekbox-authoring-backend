@@ -1,8 +1,9 @@
 package com.museotek.box.application.scanobject;
 
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.collection.CollectionNotFoundException;
-import com.museotek.box.domain.scanobject.ColouredCard;
+import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.infrastructure.catalogue.CatalogueForbiddenException;
 import com.museotek.box.infrastructure.repository.ScanObjectCollectionRepository;
 import com.museotek.box.infrastructure.repository.ScanObjectRepository;
@@ -32,7 +33,8 @@ class ListScanObjectsForOrgQueryTest {
 
     @Test
     void success_returnsScanObjectsForOrg() {
-        ColouredCard card = new ColouredCard();
+        ScanObject card = new ScanObject();
+        card.setKind(CardKind.COLOURED_CARD);
         when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(card));
 
         var result = query.execute(orgId, null);
@@ -43,7 +45,8 @@ class ListScanObjectsForOrgQueryTest {
 
     @Test
     void withACollection_returnsOnlyItsCards() {
-        ColouredCard card = new ColouredCard();
+        ScanObject card = new ScanObject();
+        card.setKind(CardKind.COLOURED_CARD);
         when(collectionRepository.existsByIdAndOrgId(7L, orgId)).thenReturn(true);
         when(scanObjectRepository.findByOrgIdAndCollectionId(orgId, 7L)).thenReturn(List.of(card));
 

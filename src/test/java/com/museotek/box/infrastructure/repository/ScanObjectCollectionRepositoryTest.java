@@ -1,7 +1,7 @@
 package com.museotek.box.infrastructure.repository;
 
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.collection.ScanObjectCollection;
-import com.museotek.box.domain.scanobject.ColouredCard;
 import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.support.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
@@ -127,7 +127,8 @@ class ScanObjectCollectionRepositoryTest {
     }
 
     private ScanObject card(UUID org, String type) {
-        ColouredCard card = new ColouredCard();
+        ScanObject card = new ScanObject();
+        card.setKind(CardKind.COLOURED_CARD);
         card.setOrgId(org);
         card.setType(type);
         return em.persistAndFlush(card);

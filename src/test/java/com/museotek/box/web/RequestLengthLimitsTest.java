@@ -1,16 +1,8 @@
 package com.museotek.box.web;
 
-import com.museotek.box.domain.scanobject.CardColour;
 import com.museotek.box.web.box.CreateBoxRequest;
 import com.museotek.box.web.box.UpdateBoxRequest;
-import com.museotek.box.web.scanobject.CreateColouredCardRequest;
-import com.museotek.box.web.scanobject.CreateDraftRequest;
-import com.museotek.box.web.scanobject.CreatePrintedImageRequest;
-import com.museotek.box.web.scanobject.CreateThreeDPrintedObjectRequest;
-import com.museotek.box.web.scanobject.UpdateColouredCardRequest;
-import com.museotek.box.web.scanobject.UpdateDraftRequest;
-import com.museotek.box.web.scanobject.UpdatePrintedImageRequest;
-import com.museotek.box.web.scanobject.UpdateThreeDPrintedObjectRequest;
+import com.museotek.box.web.scanobject.ScanObjectRequest;
 import com.museotek.box.web.scanobjecttype.CreateScanObjectTypeRequest;
 import com.museotek.box.web.scanobjecttype.UpdateScanObjectTypeRequest;
 import jakarta.validation.ConstraintViolation;
@@ -58,14 +50,8 @@ class RequestLengthLimitsTest {
                 Arguments.of(new CreateBoxRequest("Box", TOO_LONG), "serialNumber"),
                 Arguments.of(new UpdateBoxRequest(TOO_LONG, "SN-1"), "name"),
                 Arguments.of(new UpdateBoxRequest("Box", TOO_LONG), "serialNumber"),
-                Arguments.of(new CreateColouredCardRequest(TOO_LONG, null, CardColour.RED), "rfidTag"),
-                Arguments.of(new UpdateColouredCardRequest(TOO_LONG, null, CardColour.RED), "rfidTag"),
-                Arguments.of(new CreateDraftRequest(TOO_LONG, null), "rfidTag"),
-                Arguments.of(new UpdateDraftRequest(TOO_LONG, null), "rfidTag"),
-                Arguments.of(new CreatePrintedImageRequest(null, null, TOO_LONG), "type"),
-                Arguments.of(new UpdatePrintedImageRequest(null, null, TOO_LONG), "type"),
-                Arguments.of(new CreateThreeDPrintedObjectRequest(null, null, TOO_LONG), "type"),
-                Arguments.of(new UpdateThreeDPrintedObjectRequest(TOO_LONG, null, "ref"), "rfidTag"),
+                Arguments.of(new ScanObjectRequest("COLOURED_CARD", "RED", TOO_LONG, null), "rfidTag"),
+                Arguments.of(new ScanObjectRequest("PRINTED_IMAGE", TOO_LONG, null, null), "type"),
                 Arguments.of(new CreateScanObjectTypeRequest(TOO_LONG, null, null), "name"),
                 Arguments.of(new UpdateScanObjectTypeRequest(TOO_LONG, null, null), "name"));
     }
@@ -79,9 +65,7 @@ class RequestLengthLimitsTest {
     static Stream<Object> valuesAtTheLimit() {
         return Stream.of(
                 new CreateBoxRequest(OK, OK),
-                new CreateColouredCardRequest(OK, null, CardColour.RED),
-                new CreatePrintedImageRequest(OK, null, OK),
-                new CreateThreeDPrintedObjectRequest(OK, null, OK),
+                new ScanObjectRequest("PRINTED_IMAGE", OK, OK, null),
                 new CreateScanObjectTypeRequest(OK, null, null));
     }
 

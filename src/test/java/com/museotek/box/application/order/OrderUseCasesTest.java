@@ -19,9 +19,7 @@ import com.museotek.box.domain.order.InvalidOrderException;
 import com.museotek.box.domain.order.OrderNotFoundException;
 import com.museotek.box.domain.order.OrderNotPendingException;
 import com.museotek.box.domain.scanobject.CardColour;
-import com.museotek.box.domain.scanobject.ColouredCard;
 import com.museotek.box.domain.scanobject.ScanObject;
-import com.museotek.box.domain.scanobject.ThreeDPrintedObject;
 import com.museotek.box.infrastructure.repository.CardOrderRepository;
 import com.museotek.box.infrastructure.repository.CardSetRepository;
 import com.museotek.box.infrastructure.repository.ScanObjectCollectionRepository;
@@ -207,8 +205,8 @@ class OrderUseCasesTest {
         assertThat(savedCards).extracting(ScanObject::getType).containsExactly("RED", "RED", "RED", "owl.stl");
         assertThat(savedCards).allMatch(card -> card.getOrgId().equals(orgId) && card.getRfidTag() == null
                 && card.getScanObjectType() == null);
-        assertThat(savedCards.get(0)).isInstanceOf(ColouredCard.class);
-        assertThat(savedCards.get(3)).isInstanceOf(ThreeDPrintedObject.class);
+        assertThat(savedCards).extracting(ScanObject::getKind).containsExactly(CardKind.COLOURED_CARD, CardKind.COLOURED_CARD,
+                CardKind.COLOURED_CARD, CardKind.THREE_D_PRINTED_OBJECT);
 
         ArgumentCaptor<ScanObjectCollection> collection = ArgumentCaptor.forClass(ScanObjectCollection.class);
         verify(collectionRepository).save(collection.capture());

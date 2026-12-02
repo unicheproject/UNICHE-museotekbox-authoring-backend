@@ -4,12 +4,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.museotek.box.application.publish.PublishedContentMapper;
 import com.museotek.box.domain.box.Box;
 import com.museotek.box.domain.box.BoxNotFoundException;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.media.Media;
 import com.museotek.box.domain.media.MediaKind;
 import com.museotek.box.domain.project.Project;
 import com.museotek.box.domain.publish.PublishedExperience;
-import com.museotek.box.domain.scanobject.ColouredCard;
+import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.domain.scanobject.ScanObjectType;
 import com.museotek.box.infrastructure.repository.BoxRepository;
 import com.museotek.box.infrastructure.repository.MediaRepository;
@@ -158,8 +159,9 @@ class GetBoxForPlayerQueryTest {
         return type;
     }
 
-    private static ColouredCard card(String rfidTag, ScanObjectType type) {
-        ColouredCard card = new ColouredCard();
+    private static ScanObject card(String rfidTag, ScanObjectType type) {
+        ScanObject card = new ScanObject();
+        card.setKind(CardKind.COLOURED_CARD);
         card.setRfidTag(rfidTag);
         card.setScanObjectType(type);
         return card;

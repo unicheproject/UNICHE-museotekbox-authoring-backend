@@ -1,7 +1,8 @@
 package com.museotek.box.application.scanobject;
 
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
-import com.museotek.box.domain.scanobject.ColouredCard;
+import com.museotek.box.domain.carddesign.CardKind;
+import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.domain.scanobject.ScanObjectNotFoundException;
 import com.museotek.box.infrastructure.catalogue.CatalogueForbiddenException;
 import com.museotek.box.infrastructure.repository.ScanObjectRepository;
@@ -29,7 +30,8 @@ class DeleteScanObjectUseCaseTest {
     @Test
     void success_deletesScanObject() {
         UUID orgId = UUID.randomUUID();
-        ColouredCard card = new ColouredCard();
+        ScanObject card = new ScanObject();
+        card.setKind(CardKind.COLOURED_CARD);
         card.setId(1L);
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(card));
 

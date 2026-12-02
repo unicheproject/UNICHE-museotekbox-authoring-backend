@@ -1,6 +1,6 @@
 package com.museotek.box.application.scanobject;
 
-import com.museotek.box.domain.scanobject.ColouredCard;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.scanobject.DuplicateRfidTagException;
 import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.domain.scanobject.ScanObjectType;
@@ -25,7 +25,8 @@ class ScanObjectSupportTest {
     private final ScanObjectSupport support = new ScanObjectSupport(scanObjectRepository, scanObjectTypeRepository);
 
     private ScanObject existing(Long id) {
-        ColouredCard card = new ColouredCard();
+        ScanObject card = new ScanObject();
+        card.setKind(CardKind.COLOURED_CARD);
         card.setId(id);
         return card;
     }

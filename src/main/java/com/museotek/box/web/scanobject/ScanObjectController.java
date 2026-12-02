@@ -1,16 +1,10 @@
 package com.museotek.box.web.scanobject;
 
-import com.museotek.box.application.scanobject.CreateColouredCardUseCase;
-import com.museotek.box.application.scanobject.CreateDraftUseCase;
-import com.museotek.box.application.scanobject.CreatePrintedImageUseCase;
-import com.museotek.box.application.scanobject.CreateThreeDPrintedObjectUseCase;
+import com.museotek.box.application.scanobject.CreateScanObjectUseCase;
 import com.museotek.box.application.scanobject.DeleteScanObjectUseCase;
 import com.museotek.box.application.scanobject.GetScanObjectQuery;
 import com.museotek.box.application.scanobject.ListScanObjectsForOrgQuery;
-import com.museotek.box.application.scanobject.UpdateColouredCardUseCase;
-import com.museotek.box.application.scanobject.UpdateDraftUseCase;
-import com.museotek.box.application.scanobject.UpdatePrintedImageUseCase;
-import com.museotek.box.application.scanobject.UpdateThreeDPrintedObjectUseCase;
+import com.museotek.box.application.scanobject.UpdateScanObjectUseCase;
 import com.museotek.box.domain.scanobject.ScanObject;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -18,9 +12,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -36,39 +30,21 @@ public class ScanObjectController {
     private final ListScanObjectsForOrgQuery listScanObjectsForOrgQuery;
     private final GetScanObjectQuery getScanObjectQuery;
     private final DeleteScanObjectUseCase deleteScanObjectUseCase;
-    private final CreateColouredCardUseCase createColouredCardUseCase;
-    private final UpdateColouredCardUseCase updateColouredCardUseCase;
-    private final CreatePrintedImageUseCase createPrintedImageUseCase;
-    private final UpdatePrintedImageUseCase updatePrintedImageUseCase;
-    private final CreateThreeDPrintedObjectUseCase createThreeDPrintedObjectUseCase;
-    private final UpdateThreeDPrintedObjectUseCase updateThreeDPrintedObjectUseCase;
-    private final CreateDraftUseCase createDraftUseCase;
-    private final UpdateDraftUseCase updateDraftUseCase;
+    private final CreateScanObjectUseCase createScanObjectUseCase;
+    private final UpdateScanObjectUseCase updateScanObjectUseCase;
 
     public ScanObjectController(
             ListScanObjectsForOrgQuery listScanObjectsForOrgQuery,
             GetScanObjectQuery getScanObjectQuery,
             DeleteScanObjectUseCase deleteScanObjectUseCase,
-            CreateColouredCardUseCase createColouredCardUseCase,
-            UpdateColouredCardUseCase updateColouredCardUseCase,
-            CreatePrintedImageUseCase createPrintedImageUseCase,
-            UpdatePrintedImageUseCase updatePrintedImageUseCase,
-            CreateThreeDPrintedObjectUseCase createThreeDPrintedObjectUseCase,
-            UpdateThreeDPrintedObjectUseCase updateThreeDPrintedObjectUseCase,
-            CreateDraftUseCase createDraftUseCase,
-            UpdateDraftUseCase updateDraftUseCase
+            CreateScanObjectUseCase createScanObjectUseCase,
+            UpdateScanObjectUseCase updateScanObjectUseCase
     ) {
         this.listScanObjectsForOrgQuery = listScanObjectsForOrgQuery;
         this.getScanObjectQuery = getScanObjectQuery;
         this.deleteScanObjectUseCase = deleteScanObjectUseCase;
-        this.createColouredCardUseCase = createColouredCardUseCase;
-        this.updateColouredCardUseCase = updateColouredCardUseCase;
-        this.createPrintedImageUseCase = createPrintedImageUseCase;
-        this.updatePrintedImageUseCase = updatePrintedImageUseCase;
-        this.createThreeDPrintedObjectUseCase = createThreeDPrintedObjectUseCase;
-        this.updateThreeDPrintedObjectUseCase = updateThreeDPrintedObjectUseCase;
-        this.createDraftUseCase = createDraftUseCase;
-        this.updateDraftUseCase = updateDraftUseCase;
+        this.createScanObjectUseCase = createScanObjectUseCase;
+        this.updateScanObjectUseCase = updateScanObjectUseCase;
     }
 
     @Operation(summary = "List the organisation's cards",
@@ -96,55 +72,23 @@ public class ScanObjectController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/coloured-cards")
-    public ResponseEntity<ScanObjectResponse> createColouredCard(@PathVariable UUID orgId, @Valid @RequestBody CreateColouredCardRequest request) {
-        var created = createColouredCardUseCase.execute(orgId, request.rfidTag(), request.scanObjectTypeId(), request.type());
-        ScanObjectResponse response = ScanObjectResponse.from(created);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    @Operation(summary = "Add a scan object",
+            description = "kind: COLOURED_CARD, PRINTED_IMAGE, THREE_D_PRINTED_OBJECT or DRAFT. type must fit the kind: a colour "
+                    + "(RED, GREEN, YELLOW, WHITE) for a coloured card, the image URL or model reference otherwise (never a colour), "
+                    + "empty for a draft. 400 INVALID_SCAN_OBJECT if not.")
+    @PostMapping
+    public ResponseEntity<ScanObjectResponse> createScanObject(@PathVariable UUID orgId, @Valid @RequestBody ScanObjectRequest request) {
+        ScanObject created = createScanObjectUseCase.execute(orgId, request.kind(), request.type(), request.rfidTag(), request.scanObjectTypeId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ScanObjectResponse.from(created));
     }
 
-    @PatchMapping("/coloured-cards/{scanObjectId}")
-    public ScanObjectResponse updateColouredCard(@PathVariable UUID orgId, @PathVariable Long scanObjectId, @Valid @RequestBody UpdateColouredCardRequest request) {
-        var updated = updateColouredCardUseCase.execute(orgId, scanObjectId, request.rfidTag(), request.scanObjectTypeId(), request.type());
-        return ScanObjectResponse.from(updated);
-    }
-
-    @PostMapping("/printed-images")
-    public ResponseEntity<ScanObjectResponse> createPrintedImage(@PathVariable UUID orgId, @Valid @RequestBody CreatePrintedImageRequest request) {
-        var created = createPrintedImageUseCase.execute(orgId, request.rfidTag(), request.scanObjectTypeId(), request.type());
-        ScanObjectResponse response = ScanObjectResponse.from(created);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    @PatchMapping("/printed-images/{scanObjectId}")
-    public ScanObjectResponse updatePrintedImage(@PathVariable UUID orgId, @PathVariable Long scanObjectId, @Valid @RequestBody UpdatePrintedImageRequest request) {
-        var updated = updatePrintedImageUseCase.execute(orgId, scanObjectId, request.rfidTag(), request.scanObjectTypeId(), request.type());
-        return ScanObjectResponse.from(updated);
-    }
-
-    @PostMapping("/three-d-printed-objects")
-    public ResponseEntity<ScanObjectResponse> createThreeDPrintedObject(@PathVariable UUID orgId, @Valid @RequestBody CreateThreeDPrintedObjectRequest request) {
-        var created = createThreeDPrintedObjectUseCase.execute(orgId, request.rfidTag(), request.scanObjectTypeId(), request.type());
-        ScanObjectResponse response = ScanObjectResponse.from(created);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    @PatchMapping("/three-d-printed-objects/{scanObjectId}")
-    public ScanObjectResponse updateThreeDPrintedObject(@PathVariable UUID orgId, @PathVariable Long scanObjectId, @Valid @RequestBody UpdateThreeDPrintedObjectRequest request) {
-        var updated = updateThreeDPrintedObjectUseCase.execute(orgId, scanObjectId, request.rfidTag(), request.scanObjectTypeId(), request.type());
-        return ScanObjectResponse.from(updated);
-    }
-
-    @PostMapping("/drafts")
-    public ResponseEntity<ScanObjectResponse> createDraft(@PathVariable UUID orgId, @Valid @RequestBody CreateDraftRequest request) {
-        var created = createDraftUseCase.execute(orgId, request.rfidTag(), request.scanObjectTypeId());
-        ScanObjectResponse response = ScanObjectResponse.from(created);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    @PatchMapping("/drafts/{scanObjectId}")
-    public ScanObjectResponse updateDraft(@PathVariable UUID orgId, @PathVariable Long scanObjectId, @Valid @RequestBody UpdateDraftRequest request) {
-        var updated = updateDraftUseCase.execute(orgId, scanObjectId, request.rfidTag(), request.scanObjectTypeId());
+    @Operation(summary = "Replace a scan object",
+            description = "Every field is replaced; the kind may change. Same kind/type rules as adding one.")
+    @PutMapping("/{scanObjectId}")
+    public ScanObjectResponse updateScanObject(@PathVariable UUID orgId, @PathVariable Long scanObjectId,
+                                               @Valid @RequestBody ScanObjectRequest request) {
+        ScanObject updated = updateScanObjectUseCase.execute(orgId, scanObjectId, request.kind(), request.type(), request.rfidTag(),
+                request.scanObjectTypeId());
         return ScanObjectResponse.from(updated);
     }
 }
