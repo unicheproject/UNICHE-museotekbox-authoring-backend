@@ -30,7 +30,7 @@ public class UpdateScanObjectUseCase {
         this.events = events;
     }
 
-    public ScanObject execute(UUID orgId, Long scanObjectId, String kind, String type, String rfidTag, Long scanObjectTypeId) {
+    public ScanObject execute(UUID orgId, Long scanObjectId, String kind, String type, String rfidTag) {
         orgAccessGuard.requireAccess(orgId);
         ScanObject scanObject = scanObjectRepository.findByIdAndOrgId(scanObjectId, orgId)
                 .orElseThrow(() -> new ScanObjectNotFoundException("No scan object " + scanObjectId + " for org " + orgId));
@@ -41,7 +41,6 @@ public class UpdateScanObjectUseCase {
         scanObject.setKind(validKind);
         scanObject.setType(validType);
         scanObject.setRfidTag(rfidTag);
-        scanObject.setScanObjectType(scanObjectSupport.resolveType(orgId, scanObjectTypeId));
         ScanObject saved = scanObjectRepository.save(scanObject);
         events.publishEvent(new CardsChangedEvent(orgId));
         return saved;

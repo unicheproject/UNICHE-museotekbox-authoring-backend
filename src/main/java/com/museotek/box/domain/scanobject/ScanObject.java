@@ -5,12 +5,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -37,12 +34,9 @@ public class ScanObject {
     @Column(name = "kind", nullable = false, length = 31)
     private CardKind kind;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "scan_object_type_id")
-    private ScanObjectType scanObjectType;
-
     // What the object looks like, checked against its kind: the colour (RED) of a coloured card, the image URL of a
-    // printed image, the model reference of a 3D object; empty for a draft. Not the card type above, which rules use.
+    // printed image, the model reference of a 3D object, the action role (EXIT...); empty for a draft. Rules wait for a
+    // kind and type, so every card with both matches.
     @Column(name = "type", length = 255)
     private String type;
 

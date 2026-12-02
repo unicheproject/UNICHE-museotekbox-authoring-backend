@@ -7,7 +7,6 @@ import com.museotek.box.domain.scanobject.InvalidScanObjectException;
 import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.domain.scanobject.ScanObjectNotFoundException;
 import com.museotek.box.infrastructure.repository.ScanObjectRepository;
-import com.museotek.box.infrastructure.repository.ScanObjectTypeRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -27,8 +26,7 @@ class UpdateScanObjectUseCaseTest {
     private final UUID orgId = UUID.randomUUID();
     private final OrgAccessGuard orgAccessGuard = mock(OrgAccessGuard.class);
     private final ScanObjectRepository scanObjectRepository = mock(ScanObjectRepository.class);
-    private final ScanObjectTypeRepository scanObjectTypeRepository = mock(ScanObjectTypeRepository.class);
-    private final ScanObjectSupport scanObjectSupport = new ScanObjectSupport(scanObjectRepository, scanObjectTypeRepository);
+    private final ScanObjectSupport scanObjectSupport = new ScanObjectSupport(scanObjectRepository);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final UpdateScanObjectUseCase useCase = new UpdateScanObjectUseCase(orgAccessGuard, scanObjectSupport, scanObjectRepository, events);
 
@@ -37,7 +35,7 @@ class UpdateScanObjectUseCaseTest {
         ScanObject draft = stored(CardKind.DRAFT, null, "TAG-1");
         when(scanObjectRepository.save(any(ScanObject.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ScanObject result = useCase.execute(orgId, 1L, "PRINTED_IMAGE", "https://example.org/lion.png", "TAG-2", null);
+        ScanObject result = useCase.execute(orgId, 1L, "PRINTED_IMAGE", "https://example.org/lion.png", "TAG-2");
 
         assertThat(result).isSameAs(draft);
         assertThat(result.getKind()).isEqualTo(CardKind.PRINTED_IMAGE);
@@ -52,7 +50,7 @@ class UpdateScanObjectUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.of(card));
         when(scanObjectRepository.save(any(ScanObject.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ScanObject result = useCase.execute(orgId, 1L, "COLOURED_CARD", "GREEN", "TAG-1", null);
+        ScanObject result = useCase.execute(orgId, 1L, "COLOURED_CARD", "GREEN", "TAG-1");
 
         assertThat(result.getType()).isEqualTo("GREEN");
     }
@@ -61,7 +59,7 @@ class UpdateScanObjectUseCaseTest {
     void aTypeThatDoesNotFitTheKind_changesNothing() {
         ScanObject card = stored(CardKind.COLOURED_CARD, "RED", null);
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "COLOURED_CARD", "PURPLE", null, null))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "COLOURED_CARD", "PURPLE", null))
                 .isInstanceOf(InvalidScanObjectException.class);
 
         assertThat(card.getType()).isEqualTo("RED");
@@ -75,7 +73,7 @@ class UpdateScanObjectUseCaseTest {
         other.setId(2L);
         when(scanObjectRepository.findByRfidTag("TAG-2")).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "COLOURED_CARD", "RED", "TAG-2", null))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "COLOURED_CARD", "RED", "TAG-2"))
                 .isInstanceOf(DuplicateRfidTagException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -85,7 +83,7 @@ class UpdateScanObjectUseCaseTest {
     void notTheOrganisationsObject_is404() {
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "COLOURED_CARD", "RED", null, null))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "COLOURED_CARD", "RED", null))
                 .isInstanceOf(ScanObjectNotFoundException.class);
     }
 

@@ -100,7 +100,7 @@ public class ScanObjectController {
                     + "400 INVALID_SCAN_OBJECT if not. GET /kinds lists the same rules.")
     @PostMapping
     public ResponseEntity<ScanObjectResponse> createScanObject(@PathVariable UUID orgId, @Valid @RequestBody ScanObjectRequest request) {
-        ScanObject created = createScanObjectUseCase.execute(orgId, request.kind(), request.type(), request.rfidTag(), request.scanObjectTypeId());
+        ScanObject created = createScanObjectUseCase.execute(orgId, request.kind(), request.type(), request.rfidTag());
         return ResponseEntity.status(HttpStatus.CREATED).body(ScanObjectResponse.from(created));
     }
 
@@ -109,8 +109,7 @@ public class ScanObjectController {
     @PutMapping("/{scanObjectId}")
     public ScanObjectResponse updateScanObject(@PathVariable UUID orgId, @PathVariable Long scanObjectId,
                                                @Valid @RequestBody ScanObjectRequest request) {
-        ScanObject updated = updateScanObjectUseCase.execute(orgId, scanObjectId, request.kind(), request.type(), request.rfidTag(),
-                request.scanObjectTypeId());
+        ScanObject updated = updateScanObjectUseCase.execute(orgId, scanObjectId, request.kind(), request.type(), request.rfidTag());
         return ScanObjectResponse.from(updated);
     }
 }

@@ -6,6 +6,5 @@ import jakarta.validation.constraints.Size;
 public record ScanObjectRequest(
         String kind,
         @Size(max = 255) String type,
-        @Size(max = 255) String rfidTag,
-        Long scanObjectTypeId
+        @Size(max = 255) String rfidTag
 ) {}

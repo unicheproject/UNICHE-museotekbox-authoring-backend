@@ -1,27 +1,20 @@
 package com.museotek.box.application.scanobject;
 
 import com.museotek.box.domain.scanobject.DuplicateRfidTagException;
-import com.museotek.box.domain.scanobject.ScanObjectType;
-import com.museotek.box.domain.scanobject.ScanObjectTypeNotFoundException;
 import com.museotek.box.infrastructure.repository.ScanObjectRepository;
-import com.museotek.box.infrastructure.repository.ScanObjectTypeRepository;
 import org.springframework.stereotype.Component;
 
-import java.util.UUID;
 
 /**
- * Shared by every ScanObject create/update use case: RFID-uniqueness and ScanObjectType-existence
- * checks are identical across all four subtypes, so they live here instead of being repeated per use case.
+ * Shared by the scan object create and update use cases: an RFID tag belongs to one card only.
  */
 @Component
 public class ScanObjectSupport {
 
     private final ScanObjectRepository scanObjectRepository;
-    private final ScanObjectTypeRepository scanObjectTypeRepository;
 
-    public ScanObjectSupport(ScanObjectRepository scanObjectRepository, ScanObjectTypeRepository scanObjectTypeRepository) {
+    public ScanObjectSupport(ScanObjectRepository scanObjectRepository) {
         this.scanObjectRepository = scanObjectRepository;
-        this.scanObjectTypeRepository = scanObjectTypeRepository;
     }
 
     // rfidTag is nullable (a Draft may have none); excludeId is null on create so nothing is ever excluded.
@@ -36,11 +29,4 @@ public class ScanObjectSupport {
                 });
     }
 
-    public ScanObjectType resolveType(UUID orgId, Long scanObjectTypeId) {
-        if (scanObjectTypeId == null) {
-            return null;
-        }
-        return scanObjectTypeRepository.findByIdAndOrgId(scanObjectTypeId, orgId)
-                .orElseThrow(() -> new ScanObjectTypeNotFoundException("No scan object type " + scanObjectTypeId + " for org " + orgId));
-    }
 }

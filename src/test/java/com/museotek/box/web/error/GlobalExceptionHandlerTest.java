@@ -12,7 +12,6 @@ import com.museotek.box.domain.media.MediaInUseException;
 import com.museotek.box.domain.media.MediaNotFoundException;
 import com.museotek.box.domain.media.MediaTooLargeException;
 import com.museotek.box.domain.media.UnsupportedMediaFileException;
-import com.museotek.box.domain.scanobject.ScanObjectTypeInUseException;
 import com.museotek.box.infrastructure.catalogue.CatalogueBadResponseException;
 import com.museotek.box.infrastructure.catalogue.CatalogueConflictException;
 import com.museotek.box.infrastructure.catalogue.CatalogueForbiddenException;
@@ -157,11 +156,6 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/max-upload-size")
         void maxUploadSize() {
             throw new MaxUploadSizeExceededException(209715200L);
-        }
-
-        @GetMapping("/scan-object-type-in-use")
-        void scanObjectTypeInUse() {
-            throw new ScanObjectTypeInUseException("Scan object type 1 is still referenced by a scan object, scene, or rule");
         }
 
         @GetMapping("/experience-validation")
@@ -382,14 +376,6 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(get("/test/invalid-upload"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_UPLOAD"));
-    }
-
-    @Test
-    void scanObjectTypeInUseException_mapsTo409WithScanObjectTypeInUseCode() throws Exception {
-        mockMvc.perform(get("/test/scan-object-type-in-use"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("SCAN_OBJECT_TYPE_IN_USE"))
-                .andExpect(jsonPath("$.message").value("Scan object type 1 is still referenced by a scan object, scene, or rule"));
     }
 
     @Test

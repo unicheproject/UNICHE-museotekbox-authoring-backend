@@ -203,8 +203,7 @@ class OrderUseCasesTest {
         CardOrder fulfilled = fulfil.execute(12L);
 
         assertThat(savedCards).extracting(ScanObject::getType).containsExactly("RED", "RED", "RED", "owl.stl");
-        assertThat(savedCards).allMatch(card -> card.getOrgId().equals(orgId) && card.getRfidTag() == null
-                && card.getScanObjectType() == null);
+        assertThat(savedCards).allMatch(card -> card.getOrgId().equals(orgId) && card.getRfidTag() == null);
         assertThat(savedCards).extracting(ScanObject::getKind).containsExactly(CardKind.COLOURED_CARD, CardKind.COLOURED_CARD,
                 CardKind.COLOURED_CARD, CardKind.THREE_D_PRINTED_OBJECT);
 

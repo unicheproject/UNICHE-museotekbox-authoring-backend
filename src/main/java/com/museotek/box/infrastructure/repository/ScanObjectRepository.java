@@ -17,8 +17,6 @@ public interface ScanObjectRepository extends JpaRepository<ScanObject, Long> {
 
     Optional<ScanObject> findByIdAndOrgId(Long id, UUID orgId);
 
-    boolean existsByScanObjectTypeId(Long scanObjectTypeId);
-
     // Which of these ids are cards of this organisation; the rest don't exist or belong to another one.
     @Query("select s.id from ScanObject s where s.orgId = :orgId and s.id in :ids")
     List<Long> findIdsByOrgIdAndIdIn(@Param("orgId") UUID orgId, @Param("ids") Set<Long> ids);

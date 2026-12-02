@@ -3,8 +3,6 @@ package com.museotek.box.web;
 import com.museotek.box.web.box.CreateBoxRequest;
 import com.museotek.box.web.box.UpdateBoxRequest;
 import com.museotek.box.web.scanobject.ScanObjectRequest;
-import com.museotek.box.web.scanobjecttype.CreateScanObjectTypeRequest;
-import com.museotek.box.web.scanobjecttype.UpdateScanObjectTypeRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -50,10 +48,8 @@ class RequestLengthLimitsTest {
                 Arguments.of(new CreateBoxRequest("Box", TOO_LONG), "serialNumber"),
                 Arguments.of(new UpdateBoxRequest(TOO_LONG, "SN-1"), "name"),
                 Arguments.of(new UpdateBoxRequest("Box", TOO_LONG), "serialNumber"),
-                Arguments.of(new ScanObjectRequest("COLOURED_CARD", "RED", TOO_LONG, null), "rfidTag"),
-                Arguments.of(new ScanObjectRequest("PRINTED_IMAGE", TOO_LONG, null, null), "type"),
-                Arguments.of(new CreateScanObjectTypeRequest(TOO_LONG, null, null), "name"),
-                Arguments.of(new UpdateScanObjectTypeRequest(TOO_LONG, null, null), "name"));
+                Arguments.of(new ScanObjectRequest("COLOURED_CARD", "RED", TOO_LONG), "rfidTag"),
+                Arguments.of(new ScanObjectRequest("PRINTED_IMAGE", TOO_LONG, null), "type"));
     }
 
     @ParameterizedTest
@@ -65,8 +61,7 @@ class RequestLengthLimitsTest {
     static Stream<Object> valuesAtTheLimit() {
         return Stream.of(
                 new CreateBoxRequest(OK, OK),
-                new ScanObjectRequest("PRINTED_IMAGE", OK, OK, null),
-                new CreateScanObjectTypeRequest(OK, null, null));
+                new ScanObjectRequest("PRINTED_IMAGE", OK, OK));
     }
 
     @ParameterizedTest
