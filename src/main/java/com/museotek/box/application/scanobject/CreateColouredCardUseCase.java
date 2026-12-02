@@ -25,17 +25,15 @@ public class CreateColouredCardUseCase {
         this.events = events;
     }
 
-    public ColouredCard execute(UUID orgId, String name, String rfidTag, boolean reusable, Long scanObjectTypeId, CardColour colour) {
+    public ColouredCard execute(UUID orgId, String rfidTag, Long scanObjectTypeId, CardColour type) {
         orgAccessGuard.requireAccess(orgId);
         scanObjectSupport.ensureRfidTagAvailable(rfidTag, null);
 
         ColouredCard card = new ColouredCard();
         card.setOrgId(orgId);
-        card.setName(name);
         card.setRfidTag(rfidTag);
-        card.setReusable(reusable);
         card.setScanObjectType(scanObjectSupport.resolveType(orgId, scanObjectTypeId));
-        card.setColour(colour);
+        card.setType(type.name());
         ColouredCard saved = scanObjectRepository.save(card);
         events.publishEvent(new CardsChangedEvent(orgId));
         return saved;

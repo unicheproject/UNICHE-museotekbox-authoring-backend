@@ -20,7 +20,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "scan_objects")
-@Inheritance(strategy = InheritanceType.JOINED)
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "kind")
 @Getter
 @Setter
@@ -39,14 +39,13 @@ public abstract class ScanObject {
     @JoinColumn(name = "scan_object_type_id")
     private ScanObjectType scanObjectType;
 
-    @Column(name = "name", nullable = false, length = 255)
-    private String name;
+    // What the object looks like, checked against its kind: the colour (RED) of a coloured card, the image URL of a
+    // printed image, the model reference of a 3D object; empty for a draft. Not the card type above, which rules use.
+    @Column(name = "type", length = 255)
+    private String type;
 
     // Nullable: a Draft is digital-only and may have no physical tag assigned yet.
     @Column(name = "rfid_tag", unique = true, length = 255)
     private String rfidTag;
 
-    // Not used: "universal" is a flag on the card type, so all cards of a type agree. Kept for the API.
-    @Column(name = "reusable", nullable = false)
-    private boolean reusable;
 }

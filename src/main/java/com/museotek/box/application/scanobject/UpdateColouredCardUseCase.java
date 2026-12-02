@@ -27,7 +27,7 @@ public class UpdateColouredCardUseCase {
         this.events = events;
     }
 
-    public ColouredCard execute(UUID orgId, Long scanObjectId, String name, String rfidTag, boolean reusable, Long scanObjectTypeId, CardColour colour) {
+    public ColouredCard execute(UUID orgId, Long scanObjectId, String rfidTag, Long scanObjectTypeId, CardColour type) {
         orgAccessGuard.requireAccess(orgId);
 
         ScanObject scanObject = scanObjectRepository.findByIdAndOrgId(scanObjectId, orgId)
@@ -38,11 +38,9 @@ public class UpdateColouredCardUseCase {
 
         scanObjectSupport.ensureRfidTagAvailable(rfidTag, scanObjectId);
 
-        card.setName(name);
         card.setRfidTag(rfidTag);
-        card.setReusable(reusable);
         card.setScanObjectType(scanObjectSupport.resolveType(orgId, scanObjectTypeId));
-        card.setColour(colour);
+        card.setType(type.name());
         ColouredCard saved = scanObjectRepository.save(card);
         events.publishEvent(new CardsChangedEvent(orgId));
         return saved;

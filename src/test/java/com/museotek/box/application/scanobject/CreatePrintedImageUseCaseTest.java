@@ -39,19 +39,17 @@ class CreatePrintedImageUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.empty());
         when(scanObjectRepository.save(any(PrintedImage.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PrintedImage result = useCase.execute(orgId, "Muse Image", "TAG-1", true, null, "https://example.org/img.png");
+        PrintedImage result = useCase.execute(orgId, "TAG-1", null, "https://example.org/img.png");
         verify(events).publishEvent(new CardsChangedEvent(orgId));
 
         verify(orgAccessGuard).requireAccess(orgId);
         ArgumentCaptor<PrintedImage> captor = ArgumentCaptor.forClass(PrintedImage.class);
         verify(scanObjectRepository).save(captor.capture());
         assertThat(captor.getValue().getOrgId()).isEqualTo(orgId);
-        assertThat(captor.getValue().getName()).isEqualTo("Muse Image");
         assertThat(captor.getValue().getRfidTag()).isEqualTo("TAG-1");
-        assertThat(captor.getValue().isReusable()).isTrue();
-        assertThat(captor.getValue().getImageUrl()).isEqualTo("https://example.org/img.png");
+        assertThat(captor.getValue().getType()).isEqualTo("https://example.org/img.png");
         assertThat(captor.getValue().getScanObjectType()).isNull();
-        assertThat(result.getImageUrl()).isEqualTo("https://example.org/img.png");
+        assertThat(result.getType()).isEqualTo("https://example.org/img.png");
     }
 
     @Test
@@ -62,7 +60,7 @@ class CreatePrintedImageUseCaseTest {
         when(scanObjectTypeRepository.findByIdAndOrgId(5L, orgId)).thenReturn(Optional.of(type));
         when(scanObjectRepository.save(any(PrintedImage.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PrintedImage result = useCase.execute(orgId, "Muse Image", null, false, 5L, "https://example.org/img.png");
+        PrintedImage result = useCase.execute(orgId, null, 5L, "https://example.org/img.png");
 
         assertThat(result.getScanObjectType()).isEqualTo(type);
     }
@@ -74,7 +72,7 @@ class CreatePrintedImageUseCaseTest {
         other.setId(2L);
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Image", "TAG-1", true, null, "https://example.org/img.png"))
+        assertThatThrownBy(() -> useCase.execute(orgId, "TAG-1", null, "https://example.org/img.png"))
                 .isInstanceOf(DuplicateRfidTagException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -86,7 +84,7 @@ class CreatePrintedImageUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(scanObjectTypeRepository.findByIdAndOrgId(5L, orgId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Image", null, true, 5L, "https://example.org/img.png"))
+        assertThatThrownBy(() -> useCase.execute(orgId, null, 5L, "https://example.org/img.png"))
                 .isInstanceOf(ScanObjectTypeNotFoundException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -97,7 +95,7 @@ class CreatePrintedImageUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(orgAccessGuard.requireAccess(orgId)).thenThrow(new CatalogueForbiddenException("not a member"));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Image", "TAG-1", true, null, "https://example.org/img.png"))
+        assertThatThrownBy(() -> useCase.execute(orgId, "TAG-1", null, "https://example.org/img.png"))
                 .isInstanceOf(CatalogueForbiddenException.class);
 
         verifyNoInteractions(scanObjectRepository);

@@ -36,7 +36,6 @@ class UpdateDraftUseCaseTest {
         Draft draft = new Draft();
         draft.setId(id);
         draft.setOrgId(orgId);
-        draft.setName("Old name");
         draft.setRfidTag(rfidTag);
         return draft;
     }
@@ -49,13 +48,11 @@ class UpdateDraftUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.empty());
         when(scanObjectRepository.save(any(Draft.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Draft result = useCase.execute(orgId, 1L, "New name", "TAG-1", true, null);
+        Draft result = useCase.execute(orgId, 1L, "TAG-1", null);
         verify(events).publishEvent(new CardsChangedEvent(orgId));
 
         verify(orgAccessGuard).requireAccess(orgId);
-        assertThat(result.getName()).isEqualTo("New name");
         assertThat(result.getRfidTag()).isEqualTo("TAG-1");
-        assertThat(result.isReusable()).isTrue();
     }
 
     @Test
@@ -66,7 +63,7 @@ class UpdateDraftUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.of(draft));
         when(scanObjectRepository.save(any(Draft.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Draft result = useCase.execute(orgId, 1L, "New name", "TAG-1", false, null);
+        Draft result = useCase.execute(orgId, 1L, "TAG-1", null);
 
         assertThat(result.getRfidTag()).isEqualTo("TAG-1");
     }
@@ -79,7 +76,7 @@ class UpdateDraftUseCaseTest {
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(draft));
         when(scanObjectRepository.findByRfidTag("TAG-2")).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-2", true, null))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-2", null))
                 .isInstanceOf(DuplicateRfidTagException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -91,7 +88,7 @@ class UpdateDraftUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-1", true, null))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-1", null))
                 .isInstanceOf(ScanObjectNotFoundException.class);
     }
 
@@ -103,7 +100,7 @@ class UpdateDraftUseCaseTest {
         colouredCard.setOrgId(orgId);
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(colouredCard));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-1", true, null))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-1", null))
                 .isInstanceOf(ScanObjectNotFoundException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -114,7 +111,7 @@ class UpdateDraftUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(orgAccessGuard.requireAccess(orgId)).thenThrow(new CatalogueForbiddenException("not a member"));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-1", true, null))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-1", null))
                 .isInstanceOf(CatalogueForbiddenException.class);
 
         verifyNoInteractions(scanObjectRepository);

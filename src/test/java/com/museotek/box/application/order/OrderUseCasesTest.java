@@ -204,12 +204,11 @@ class OrderUseCasesTest {
 
         CardOrder fulfilled = fulfil.execute(12L);
 
-        assertThat(savedCards).extracting(ScanObject::getName).containsExactly("Red card 1", "Red card 2", "Red card 3", "Owl");
+        assertThat(savedCards).extracting(ScanObject::getType).containsExactly("RED", "RED", "RED", "owl.stl");
         assertThat(savedCards).allMatch(card -> card.getOrgId().equals(orgId) && card.getRfidTag() == null
                 && card.getScanObjectType() == null);
         assertThat(savedCards.get(0)).isInstanceOf(ColouredCard.class);
-        assertThat(((ColouredCard) savedCards.get(0)).getColour()).isEqualTo(CardColour.RED);
-        assertThat(((ThreeDPrintedObject) savedCards.get(3)).getModelRef()).isEqualTo("owl.stl");
+        assertThat(savedCards.get(3)).isInstanceOf(ThreeDPrintedObject.class);
 
         ArgumentCaptor<ScanObjectCollection> collection = ArgumentCaptor.forClass(ScanObjectCollection.class);
         verify(collectionRepository).save(collection.capture());
@@ -271,19 +270,6 @@ class OrderUseCasesTest {
         ArgumentCaptor<ScanObjectCollection> collection = ArgumentCaptor.forClass(ScanObjectCollection.class);
         verify(collectionRepository).save(collection.capture());
         assertThat(collection.getValue().getName()).hasSize(255).endsWith(" (2)");
-    }
-
-    @Test
-    void fulfil_aLongName_isShortenedToFitTheNumber() {
-        CardOrder order = stored(orgId, CardOrderStatus.PENDING);
-        order.addItem(CardOrderItem.of(design(CardKind.COLOURED_CARD, "x".repeat(255)), 10));
-        List<ScanObject> savedCards = givenCardsGetIds();
-        when(collectionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-
-        fulfil.execute(12L);
-
-        assertThat(savedCards).allMatch(card -> card.getName().length() <= 255);
-        assertThat(savedCards.get(9).getName()).endsWith(" 10");
     }
 
     @Test

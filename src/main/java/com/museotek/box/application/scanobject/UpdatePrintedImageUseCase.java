@@ -26,7 +26,7 @@ public class UpdatePrintedImageUseCase {
         this.events = events;
     }
 
-    public PrintedImage execute(UUID orgId, Long scanObjectId, String name, String rfidTag, boolean reusable, Long scanObjectTypeId, String imageUrl) {
+    public PrintedImage execute(UUID orgId, Long scanObjectId, String rfidTag, Long scanObjectTypeId, String type) {
         orgAccessGuard.requireAccess(orgId);
 
         ScanObject scanObject = scanObjectRepository.findByIdAndOrgId(scanObjectId, orgId)
@@ -37,11 +37,9 @@ public class UpdatePrintedImageUseCase {
 
         scanObjectSupport.ensureRfidTagAvailable(rfidTag, scanObjectId);
 
-        printedImage.setName(name);
         printedImage.setRfidTag(rfidTag);
-        printedImage.setReusable(reusable);
         printedImage.setScanObjectType(scanObjectSupport.resolveType(orgId, scanObjectTypeId));
-        printedImage.setImageUrl(imageUrl);
+        printedImage.setType(type);
         PrintedImage saved = scanObjectRepository.save(printedImage);
         events.publishEvent(new CardsChangedEvent(orgId));
         return saved;

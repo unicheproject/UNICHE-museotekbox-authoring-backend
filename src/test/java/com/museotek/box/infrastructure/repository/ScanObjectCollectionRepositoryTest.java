@@ -1,7 +1,7 @@
 package com.museotek.box.infrastructure.repository;
 
 import com.museotek.box.domain.collection.ScanObjectCollection;
-import com.museotek.box.domain.scanobject.Draft;
+import com.museotek.box.domain.scanobject.ColouredCard;
 import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.support.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
@@ -49,7 +49,7 @@ class ScanObjectCollectionRepositoryTest {
         assertThat(collectionRepository.findByIdAndOrgId(colours.getId(), orgId).orElseThrow().getScanObjectIds())
                 .containsExactlyInAnyOrder(red.getId(), blue.getId());
         assertThat(scanObjectRepository.findByOrgIdAndCollectionId(orgId, colours.getId()))
-                .extracting(ScanObject::getName).containsExactlyInAnyOrder("Red", "Blue");
+                .extracting(ScanObject::getType).containsExactlyInAnyOrder("Red", "Blue");
         assertThat(scanObjectRepository.findByOrgIdAndCollectionId(otherOrgId, colours.getId())).isEmpty();
     }
 
@@ -126,11 +126,11 @@ class ScanObjectCollectionRepositoryTest {
         assertThat(found).containsExactly(own.getId());
     }
 
-    private ScanObject card(UUID org, String name) {
-        Draft draft = new Draft();
-        draft.setOrgId(org);
-        draft.setName(name);
-        return em.persistAndFlush(draft);
+    private ScanObject card(UUID org, String type) {
+        ColouredCard card = new ColouredCard();
+        card.setOrgId(org);
+        card.setType(type);
+        return em.persistAndFlush(card);
     }
 
     private ScanObjectCollection collection(UUID org, String name, ScanObject... cards) {

@@ -36,9 +36,8 @@ class UpdatePrintedImageUseCaseTest {
         PrintedImage image = new PrintedImage();
         image.setId(id);
         image.setOrgId(orgId);
-        image.setName("Old name");
         image.setRfidTag(rfidTag);
-        image.setImageUrl("https://example.org/old.png");
+        image.setType("https://example.org/old.png");
         return image;
     }
 
@@ -50,14 +49,12 @@ class UpdatePrintedImageUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-2")).thenReturn(Optional.empty());
         when(scanObjectRepository.save(any(PrintedImage.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PrintedImage result = useCase.execute(orgId, 1L, "New name", "TAG-2", true, null, "https://example.org/new.png");
+        PrintedImage result = useCase.execute(orgId, 1L, "TAG-2", null, "https://example.org/new.png");
         verify(events).publishEvent(new CardsChangedEvent(orgId));
 
         verify(orgAccessGuard).requireAccess(orgId);
-        assertThat(result.getName()).isEqualTo("New name");
         assertThat(result.getRfidTag()).isEqualTo("TAG-2");
-        assertThat(result.isReusable()).isTrue();
-        assertThat(result.getImageUrl()).isEqualTo("https://example.org/new.png");
+        assertThat(result.getType()).isEqualTo("https://example.org/new.png");
     }
 
     @Test
@@ -68,7 +65,7 @@ class UpdatePrintedImageUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.of(image));
         when(scanObjectRepository.save(any(PrintedImage.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PrintedImage result = useCase.execute(orgId, 1L, "New name", "TAG-1", false, null, "https://example.org/new.png");
+        PrintedImage result = useCase.execute(orgId, 1L, "TAG-1", null, "https://example.org/new.png");
 
         assertThat(result.getRfidTag()).isEqualTo("TAG-1");
     }
@@ -81,7 +78,7 @@ class UpdatePrintedImageUseCaseTest {
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(image));
         when(scanObjectRepository.findByRfidTag("TAG-2")).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-2", true, null, "https://example.org/new.png"))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-2", null, "https://example.org/new.png"))
                 .isInstanceOf(DuplicateRfidTagException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -93,7 +90,7 @@ class UpdatePrintedImageUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-1", true, null, "https://example.org/new.png"))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-1", null, "https://example.org/new.png"))
                 .isInstanceOf(ScanObjectNotFoundException.class);
     }
 
@@ -105,7 +102,7 @@ class UpdatePrintedImageUseCaseTest {
         colouredCard.setOrgId(orgId);
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(colouredCard));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-1", true, null, "https://example.org/new.png"))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-1", null, "https://example.org/new.png"))
                 .isInstanceOf(ScanObjectNotFoundException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -116,7 +113,7 @@ class UpdatePrintedImageUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(orgAccessGuard.requireAccess(orgId)).thenThrow(new CatalogueForbiddenException("not a member"));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-1", true, null, "https://example.org/new.png"))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-1", null, "https://example.org/new.png"))
                 .isInstanceOf(CatalogueForbiddenException.class);
 
         verifyNoInteractions(scanObjectRepository);

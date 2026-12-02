@@ -24,17 +24,15 @@ public class CreateThreeDPrintedObjectUseCase {
         this.events = events;
     }
 
-    public ThreeDPrintedObject execute(UUID orgId, String name, String rfidTag, boolean reusable, Long scanObjectTypeId, String modelRef) {
+    public ThreeDPrintedObject execute(UUID orgId, String rfidTag, Long scanObjectTypeId, String type) {
         orgAccessGuard.requireAccess(orgId);
         scanObjectSupport.ensureRfidTagAvailable(rfidTag, null);
 
         ThreeDPrintedObject threeDPrintedObject = new ThreeDPrintedObject();
         threeDPrintedObject.setOrgId(orgId);
-        threeDPrintedObject.setName(name);
         threeDPrintedObject.setRfidTag(rfidTag);
-        threeDPrintedObject.setReusable(reusable);
         threeDPrintedObject.setScanObjectType(scanObjectSupport.resolveType(orgId, scanObjectTypeId));
-        threeDPrintedObject.setModelRef(modelRef);
+        threeDPrintedObject.setType(type);
         ThreeDPrintedObject saved = scanObjectRepository.save(threeDPrintedObject);
         events.publishEvent(new CardsChangedEvent(orgId));
         return saved;

@@ -40,19 +40,17 @@ class CreateColouredCardUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.empty());
         when(scanObjectRepository.save(any(ColouredCard.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ColouredCard result = useCase.execute(orgId, "Muse Card", "TAG-1", true, null, CardColour.RED);
+        ColouredCard result = useCase.execute(orgId, "TAG-1", null, CardColour.RED);
         verify(events).publishEvent(new CardsChangedEvent(orgId));
 
         verify(orgAccessGuard).requireAccess(orgId);
         ArgumentCaptor<ColouredCard> captor = ArgumentCaptor.forClass(ColouredCard.class);
         verify(scanObjectRepository).save(captor.capture());
         assertThat(captor.getValue().getOrgId()).isEqualTo(orgId);
-        assertThat(captor.getValue().getName()).isEqualTo("Muse Card");
         assertThat(captor.getValue().getRfidTag()).isEqualTo("TAG-1");
-        assertThat(captor.getValue().isReusable()).isTrue();
-        assertThat(captor.getValue().getColour()).isEqualTo(CardColour.RED);
+        assertThat(captor.getValue().getType()).isEqualTo("RED");
         assertThat(captor.getValue().getScanObjectType()).isNull();
-        assertThat(result.getColour()).isEqualTo(CardColour.RED);
+        assertThat(result.getType()).isEqualTo("RED");
     }
 
     @Test
@@ -63,7 +61,7 @@ class CreateColouredCardUseCaseTest {
         when(scanObjectTypeRepository.findByIdAndOrgId(5L, orgId)).thenReturn(Optional.of(type));
         when(scanObjectRepository.save(any(ColouredCard.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ColouredCard result = useCase.execute(orgId, "Muse Card", null, false, 5L, CardColour.GREEN);
+        ColouredCard result = useCase.execute(orgId, null, 5L, CardColour.GREEN);
 
         assertThat(result.getScanObjectType()).isEqualTo(type);
     }
@@ -75,7 +73,7 @@ class CreateColouredCardUseCaseTest {
         other.setId(2L);
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Card", "TAG-1", true, null, CardColour.RED))
+        assertThatThrownBy(() -> useCase.execute(orgId, "TAG-1", null, CardColour.RED))
                 .isInstanceOf(DuplicateRfidTagException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -87,7 +85,7 @@ class CreateColouredCardUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(scanObjectTypeRepository.findByIdAndOrgId(5L, orgId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Card", null, true, 5L, CardColour.RED))
+        assertThatThrownBy(() -> useCase.execute(orgId, null, 5L, CardColour.RED))
                 .isInstanceOf(ScanObjectTypeNotFoundException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -98,7 +96,7 @@ class CreateColouredCardUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(orgAccessGuard.requireAccess(orgId)).thenThrow(new CatalogueForbiddenException("not a member"));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Card", "TAG-1", true, null, CardColour.RED))
+        assertThatThrownBy(() -> useCase.execute(orgId, "TAG-1", null, CardColour.RED))
                 .isInstanceOf(CatalogueForbiddenException.class);
 
         verifyNoInteractions(scanObjectRepository);

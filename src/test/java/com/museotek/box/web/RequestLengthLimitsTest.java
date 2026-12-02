@@ -58,15 +58,14 @@ class RequestLengthLimitsTest {
                 Arguments.of(new CreateBoxRequest("Box", TOO_LONG), "serialNumber"),
                 Arguments.of(new UpdateBoxRequest(TOO_LONG, "SN-1"), "name"),
                 Arguments.of(new UpdateBoxRequest("Box", TOO_LONG), "serialNumber"),
-                Arguments.of(new CreateColouredCardRequest(TOO_LONG, null, false, null, CardColour.RED), "name"),
-                Arguments.of(new CreateColouredCardRequest("Card", TOO_LONG, false, null, CardColour.RED), "rfidTag"),
-                Arguments.of(new UpdateColouredCardRequest("Card", TOO_LONG, false, null, CardColour.RED), "rfidTag"),
-                Arguments.of(new CreateDraftRequest(TOO_LONG, null, false, null), "name"),
-                Arguments.of(new UpdateDraftRequest("Draft", TOO_LONG, false, null), "rfidTag"),
-                Arguments.of(new CreatePrintedImageRequest("Image", null, false, null, TOO_LONG), "imageUrl"),
-                Arguments.of(new UpdatePrintedImageRequest(TOO_LONG, null, false, null, "url"), "name"),
-                Arguments.of(new CreateThreeDPrintedObjectRequest("Model", null, false, null, TOO_LONG), "modelRef"),
-                Arguments.of(new UpdateThreeDPrintedObjectRequest("Model", TOO_LONG, false, null, "ref"), "rfidTag"),
+                Arguments.of(new CreateColouredCardRequest(TOO_LONG, null, CardColour.RED), "rfidTag"),
+                Arguments.of(new UpdateColouredCardRequest(TOO_LONG, null, CardColour.RED), "rfidTag"),
+                Arguments.of(new CreateDraftRequest(TOO_LONG, null), "rfidTag"),
+                Arguments.of(new UpdateDraftRequest(TOO_LONG, null), "rfidTag"),
+                Arguments.of(new CreatePrintedImageRequest(null, null, TOO_LONG), "type"),
+                Arguments.of(new UpdatePrintedImageRequest(null, null, TOO_LONG), "type"),
+                Arguments.of(new CreateThreeDPrintedObjectRequest(null, null, TOO_LONG), "type"),
+                Arguments.of(new UpdateThreeDPrintedObjectRequest(TOO_LONG, null, "ref"), "rfidTag"),
                 Arguments.of(new CreateScanObjectTypeRequest(TOO_LONG, null, null), "name"),
                 Arguments.of(new UpdateScanObjectTypeRequest(TOO_LONG, null, null), "name"));
     }
@@ -80,9 +79,9 @@ class RequestLengthLimitsTest {
     static Stream<Object> valuesAtTheLimit() {
         return Stream.of(
                 new CreateBoxRequest(OK, OK),
-                new CreateColouredCardRequest(OK, OK, false, null, CardColour.RED),
-                new CreatePrintedImageRequest(OK, OK, false, null, OK),
-                new CreateThreeDPrintedObjectRequest(OK, OK, false, null, OK),
+                new CreateColouredCardRequest(OK, null, CardColour.RED),
+                new CreatePrintedImageRequest(OK, null, OK),
+                new CreateThreeDPrintedObjectRequest(OK, null, OK),
                 new CreateScanObjectTypeRequest(OK, null, null));
     }
 

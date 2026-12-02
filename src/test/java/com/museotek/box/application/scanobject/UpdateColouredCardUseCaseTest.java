@@ -37,9 +37,8 @@ class UpdateColouredCardUseCaseTest {
         ColouredCard card = new ColouredCard();
         card.setId(id);
         card.setOrgId(orgId);
-        card.setName("Old name");
         card.setRfidTag(rfidTag);
-        card.setColour(CardColour.RED);
+        card.setType("RED");
         return card;
     }
 
@@ -51,14 +50,12 @@ class UpdateColouredCardUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-2")).thenReturn(Optional.empty());
         when(scanObjectRepository.save(any(ColouredCard.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ColouredCard result = useCase.execute(orgId, 1L, "New name", "TAG-2", true, null, CardColour.GREEN);
+        ColouredCard result = useCase.execute(orgId, 1L, "TAG-2", null, CardColour.GREEN);
         verify(events).publishEvent(new CardsChangedEvent(orgId));
 
         verify(orgAccessGuard).requireAccess(orgId);
-        assertThat(result.getName()).isEqualTo("New name");
         assertThat(result.getRfidTag()).isEqualTo("TAG-2");
-        assertThat(result.isReusable()).isTrue();
-        assertThat(result.getColour()).isEqualTo(CardColour.GREEN);
+        assertThat(result.getType()).isEqualTo("GREEN");
     }
 
     @Test
@@ -69,7 +66,7 @@ class UpdateColouredCardUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.of(card));
         when(scanObjectRepository.save(any(ColouredCard.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ColouredCard result = useCase.execute(orgId, 1L, "New name", "TAG-1", false, null, CardColour.RED);
+        ColouredCard result = useCase.execute(orgId, 1L, "TAG-1", null, CardColour.RED);
 
         assertThat(result.getRfidTag()).isEqualTo("TAG-1");
     }
@@ -82,7 +79,7 @@ class UpdateColouredCardUseCaseTest {
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(card));
         when(scanObjectRepository.findByRfidTag("TAG-2")).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-2", true, null, CardColour.RED))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-2", null, CardColour.RED))
                 .isInstanceOf(DuplicateRfidTagException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -94,7 +91,7 @@ class UpdateColouredCardUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-1", true, null, CardColour.RED))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-1", null, CardColour.RED))
                 .isInstanceOf(ScanObjectNotFoundException.class);
     }
 
@@ -106,7 +103,7 @@ class UpdateColouredCardUseCaseTest {
         printedImage.setOrgId(orgId);
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(printedImage));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-1", true, null, CardColour.RED))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-1", null, CardColour.RED))
                 .isInstanceOf(ScanObjectNotFoundException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -117,7 +114,7 @@ class UpdateColouredCardUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(orgAccessGuard.requireAccess(orgId)).thenThrow(new CatalogueForbiddenException("not a member"));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "New name", "TAG-1", true, null, CardColour.RED))
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "TAG-1", null, CardColour.RED))
                 .isInstanceOf(CatalogueForbiddenException.class);
 
         verifyNoInteractions(scanObjectRepository);

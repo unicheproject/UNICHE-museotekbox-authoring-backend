@@ -4,9 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record CreatePrintedImageRequest(
-        @NotBlank @Size(max = 255) String name,
         @Size(max = 255) String rfidTag,
-        boolean reusable,
         Long scanObjectTypeId,
-        @NotBlank @Size(max = 255) String imageUrl
+        @NotBlank @Size(max = 255) String type
 ) {}

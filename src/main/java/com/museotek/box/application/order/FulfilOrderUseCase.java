@@ -73,7 +73,7 @@ public class FulfilOrderUseCase {
         List<ScanObject> cards = new ArrayList<>();
         for (CardOrderItem item : order.getItems()) {
             for (int i = 1; i <= item.getQuantity(); i++) {
-                cards.add(card(order, item.getDesign(), item.getQuantity() == 1 ? null : i));
+                cards.add(card(order, item.getDesign()));
             }
         }
         List<ScanObject> saved = scanObjectRepository.saveAll(cards);
@@ -98,37 +98,26 @@ public class FulfilOrderUseCase {
         return fulfilled;
     }
 
-    private static ScanObject card(CardOrder order, CardDesign design, Integer number) {
+    private static ScanObject card(CardOrder order, CardDesign design) {
         ScanObject card = switch (design.getKind()) {
             case COLOURED_CARD -> {
                 ColouredCard coloured = new ColouredCard();
-                coloured.setColour(design.getColour());
+                coloured.setType(design.getColour().name());
                 yield coloured;
             }
             case PRINTED_IMAGE -> {
                 PrintedImage image = new PrintedImage();
-                image.setImageUrl(design.getImageUrl());
+                image.setType(design.getImageUrl());
                 yield image;
             }
             case THREE_D_PRINTED_OBJECT -> {
                 ThreeDPrintedObject model = new ThreeDPrintedObject();
-                model.setModelRef(design.getModelRef());
+                model.setType(design.getModelRef());
                 yield model;
             }
         };
         card.setOrgId(order.getOrgId());
-        card.setName(name(design.getName(), number));
         return card;
-    }
-
-    // "Red card 7"; the design name is shortened if the number wouldn't fit in 255 characters.
-    private static String name(String designName, Integer number) {
-        if (number == null) {
-            return designName;
-        }
-        String suffix = " " + number;
-        int room = MAX_NAME_LENGTH - suffix.length();
-        return (designName.length() > room ? designName.substring(0, room) : designName) + suffix;
     }
 
     // The set's name ("Coloured cards") for an order of a set, otherwise "Order 12"; with " (2)", " (3)"... if the

@@ -39,19 +39,17 @@ class CreateThreeDPrintedObjectUseCaseTest {
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.empty());
         when(scanObjectRepository.save(any(ThreeDPrintedObject.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ThreeDPrintedObject result = useCase.execute(orgId, "Muse Statue", "TAG-1", true, null, "models/statue.glb");
+        ThreeDPrintedObject result = useCase.execute(orgId, "TAG-1", null, "models/statue.glb");
         verify(events).publishEvent(new CardsChangedEvent(orgId));
 
         verify(orgAccessGuard).requireAccess(orgId);
         ArgumentCaptor<ThreeDPrintedObject> captor = ArgumentCaptor.forClass(ThreeDPrintedObject.class);
         verify(scanObjectRepository).save(captor.capture());
         assertThat(captor.getValue().getOrgId()).isEqualTo(orgId);
-        assertThat(captor.getValue().getName()).isEqualTo("Muse Statue");
         assertThat(captor.getValue().getRfidTag()).isEqualTo("TAG-1");
-        assertThat(captor.getValue().isReusable()).isTrue();
-        assertThat(captor.getValue().getModelRef()).isEqualTo("models/statue.glb");
+        assertThat(captor.getValue().getType()).isEqualTo("models/statue.glb");
         assertThat(captor.getValue().getScanObjectType()).isNull();
-        assertThat(result.getModelRef()).isEqualTo("models/statue.glb");
+        assertThat(result.getType()).isEqualTo("models/statue.glb");
     }
 
     @Test
@@ -62,7 +60,7 @@ class CreateThreeDPrintedObjectUseCaseTest {
         when(scanObjectTypeRepository.findByIdAndOrgId(5L, orgId)).thenReturn(Optional.of(type));
         when(scanObjectRepository.save(any(ThreeDPrintedObject.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ThreeDPrintedObject result = useCase.execute(orgId, "Muse Statue", null, false, 5L, "models/statue.glb");
+        ThreeDPrintedObject result = useCase.execute(orgId, null, 5L, "models/statue.glb");
 
         assertThat(result.getScanObjectType()).isEqualTo(type);
     }
@@ -74,7 +72,7 @@ class CreateThreeDPrintedObjectUseCaseTest {
         other.setId(2L);
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Statue", "TAG-1", true, null, "models/statue.glb"))
+        assertThatThrownBy(() -> useCase.execute(orgId, "TAG-1", null, "models/statue.glb"))
                 .isInstanceOf(DuplicateRfidTagException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -86,7 +84,7 @@ class CreateThreeDPrintedObjectUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(scanObjectTypeRepository.findByIdAndOrgId(5L, orgId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Statue", null, true, 5L, "models/statue.glb"))
+        assertThatThrownBy(() -> useCase.execute(orgId, null, 5L, "models/statue.glb"))
                 .isInstanceOf(ScanObjectTypeNotFoundException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -97,7 +95,7 @@ class CreateThreeDPrintedObjectUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(orgAccessGuard.requireAccess(orgId)).thenThrow(new CatalogueForbiddenException("not a member"));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Statue", "TAG-1", true, null, "models/statue.glb"))
+        assertThatThrownBy(() -> useCase.execute(orgId, "TAG-1", null, "models/statue.glb"))
                 .isInstanceOf(CatalogueForbiddenException.class);
 
         verifyNoInteractions(scanObjectRepository);

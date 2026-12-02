@@ -38,7 +38,7 @@ class CreateDraftUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(scanObjectRepository.save(any(Draft.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Draft result = useCase.execute(orgId, "Muse Draft", null, false, null);
+        Draft result = useCase.execute(orgId, null, null);
         verify(events).publishEvent(new CardsChangedEvent(orgId));
 
         verify(orgAccessGuard).requireAccess(orgId);
@@ -46,9 +46,7 @@ class CreateDraftUseCaseTest {
         ArgumentCaptor<Draft> captor = ArgumentCaptor.forClass(Draft.class);
         verify(scanObjectRepository).save(captor.capture());
         assertThat(captor.getValue().getOrgId()).isEqualTo(orgId);
-        assertThat(captor.getValue().getName()).isEqualTo("Muse Draft");
         assertThat(captor.getValue().getRfidTag()).isNull();
-        assertThat(captor.getValue().isReusable()).isFalse();
         assertThat(result.getScanObjectType()).isNull();
     }
 
@@ -60,7 +58,7 @@ class CreateDraftUseCaseTest {
         when(scanObjectTypeRepository.findByIdAndOrgId(5L, orgId)).thenReturn(Optional.of(type));
         when(scanObjectRepository.save(any(Draft.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Draft result = useCase.execute(orgId, "Muse Draft", null, false, 5L);
+        Draft result = useCase.execute(orgId, null, 5L);
 
         assertThat(result.getScanObjectType()).isEqualTo(type);
     }
@@ -72,7 +70,7 @@ class CreateDraftUseCaseTest {
         other.setId(2L);
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Draft", "TAG-1", false, null))
+        assertThatThrownBy(() -> useCase.execute(orgId, "TAG-1", null))
                 .isInstanceOf(DuplicateRfidTagException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -84,7 +82,7 @@ class CreateDraftUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(scanObjectTypeRepository.findByIdAndOrgId(5L, orgId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Draft", null, false, 5L))
+        assertThatThrownBy(() -> useCase.execute(orgId, null, 5L))
                 .isInstanceOf(ScanObjectTypeNotFoundException.class);
 
         verify(scanObjectRepository, never()).save(any());
@@ -95,7 +93,7 @@ class CreateDraftUseCaseTest {
         UUID orgId = UUID.randomUUID();
         when(orgAccessGuard.requireAccess(orgId)).thenThrow(new CatalogueForbiddenException("not a member"));
 
-        assertThatThrownBy(() -> useCase.execute(orgId, "Muse Draft", null, false, null))
+        assertThatThrownBy(() -> useCase.execute(orgId, null, null))
                 .isInstanceOf(CatalogueForbiddenException.class);
 
         verifyNoInteractions(scanObjectRepository);

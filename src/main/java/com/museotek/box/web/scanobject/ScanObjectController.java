@@ -98,53 +98,53 @@ public class ScanObjectController {
 
     @PostMapping("/coloured-cards")
     public ResponseEntity<ScanObjectResponse> createColouredCard(@PathVariable UUID orgId, @Valid @RequestBody CreateColouredCardRequest request) {
-        var created = createColouredCardUseCase.execute(orgId, request.name(), request.rfidTag(), request.reusable(), request.scanObjectTypeId(), request.colour());
+        var created = createColouredCardUseCase.execute(orgId, request.rfidTag(), request.scanObjectTypeId(), request.type());
         ScanObjectResponse response = ScanObjectResponse.from(created);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PatchMapping("/coloured-cards/{scanObjectId}")
     public ScanObjectResponse updateColouredCard(@PathVariable UUID orgId, @PathVariable Long scanObjectId, @Valid @RequestBody UpdateColouredCardRequest request) {
-        var updated = updateColouredCardUseCase.execute(orgId, scanObjectId, request.name(), request.rfidTag(), request.reusable(), request.scanObjectTypeId(), request.colour());
+        var updated = updateColouredCardUseCase.execute(orgId, scanObjectId, request.rfidTag(), request.scanObjectTypeId(), request.type());
         return ScanObjectResponse.from(updated);
     }
 
     @PostMapping("/printed-images")
     public ResponseEntity<ScanObjectResponse> createPrintedImage(@PathVariable UUID orgId, @Valid @RequestBody CreatePrintedImageRequest request) {
-        var created = createPrintedImageUseCase.execute(orgId, request.name(), request.rfidTag(), request.reusable(), request.scanObjectTypeId(), request.imageUrl());
+        var created = createPrintedImageUseCase.execute(orgId, request.rfidTag(), request.scanObjectTypeId(), request.type());
         ScanObjectResponse response = ScanObjectResponse.from(created);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PatchMapping("/printed-images/{scanObjectId}")
     public ScanObjectResponse updatePrintedImage(@PathVariable UUID orgId, @PathVariable Long scanObjectId, @Valid @RequestBody UpdatePrintedImageRequest request) {
-        var updated = updatePrintedImageUseCase.execute(orgId, scanObjectId, request.name(), request.rfidTag(), request.reusable(), request.scanObjectTypeId(), request.imageUrl());
+        var updated = updatePrintedImageUseCase.execute(orgId, scanObjectId, request.rfidTag(), request.scanObjectTypeId(), request.type());
         return ScanObjectResponse.from(updated);
     }
 
     @PostMapping("/three-d-printed-objects")
     public ResponseEntity<ScanObjectResponse> createThreeDPrintedObject(@PathVariable UUID orgId, @Valid @RequestBody CreateThreeDPrintedObjectRequest request) {
-        var created = createThreeDPrintedObjectUseCase.execute(orgId, request.name(), request.rfidTag(), request.reusable(), request.scanObjectTypeId(), request.modelRef());
+        var created = createThreeDPrintedObjectUseCase.execute(orgId, request.rfidTag(), request.scanObjectTypeId(), request.type());
         ScanObjectResponse response = ScanObjectResponse.from(created);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PatchMapping("/three-d-printed-objects/{scanObjectId}")
     public ScanObjectResponse updateThreeDPrintedObject(@PathVariable UUID orgId, @PathVariable Long scanObjectId, @Valid @RequestBody UpdateThreeDPrintedObjectRequest request) {
-        var updated = updateThreeDPrintedObjectUseCase.execute(orgId, scanObjectId, request.name(), request.rfidTag(), request.reusable(), request.scanObjectTypeId(), request.modelRef());
+        var updated = updateThreeDPrintedObjectUseCase.execute(orgId, scanObjectId, request.rfidTag(), request.scanObjectTypeId(), request.type());
         return ScanObjectResponse.from(updated);
     }
 
     @PostMapping("/drafts")
     public ResponseEntity<ScanObjectResponse> createDraft(@PathVariable UUID orgId, @Valid @RequestBody CreateDraftRequest request) {
-        var created = createDraftUseCase.execute(orgId, request.name(), request.rfidTag(), request.reusable(), request.scanObjectTypeId());
+        var created = createDraftUseCase.execute(orgId, request.rfidTag(), request.scanObjectTypeId());
         ScanObjectResponse response = ScanObjectResponse.from(created);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PatchMapping("/drafts/{scanObjectId}")
     public ScanObjectResponse updateDraft(@PathVariable UUID orgId, @PathVariable Long scanObjectId, @Valid @RequestBody UpdateDraftRequest request) {
-        var updated = updateDraftUseCase.execute(orgId, scanObjectId, request.name(), request.rfidTag(), request.reusable(), request.scanObjectTypeId());
+        var updated = updateDraftUseCase.execute(orgId, scanObjectId, request.rfidTag(), request.scanObjectTypeId());
         return ScanObjectResponse.from(updated);
     }
 }

@@ -26,7 +26,7 @@ public class UpdateThreeDPrintedObjectUseCase {
         this.events = events;
     }
 
-    public ThreeDPrintedObject execute(UUID orgId, Long scanObjectId, String name, String rfidTag, boolean reusable, Long scanObjectTypeId, String modelRef) {
+    public ThreeDPrintedObject execute(UUID orgId, Long scanObjectId, String rfidTag, Long scanObjectTypeId, String type) {
         orgAccessGuard.requireAccess(orgId);
 
         ScanObject scanObject = scanObjectRepository.findByIdAndOrgId(scanObjectId, orgId)
@@ -37,11 +37,9 @@ public class UpdateThreeDPrintedObjectUseCase {
 
         scanObjectSupport.ensureRfidTagAvailable(rfidTag, scanObjectId);
 
-        threeDPrintedObject.setName(name);
         threeDPrintedObject.setRfidTag(rfidTag);
-        threeDPrintedObject.setReusable(reusable);
         threeDPrintedObject.setScanObjectType(scanObjectSupport.resolveType(orgId, scanObjectTypeId));
-        threeDPrintedObject.setModelRef(modelRef);
+        threeDPrintedObject.setType(type);
         ThreeDPrintedObject saved = scanObjectRepository.save(threeDPrintedObject);
         events.publishEvent(new CardsChangedEvent(orgId));
         return saved;

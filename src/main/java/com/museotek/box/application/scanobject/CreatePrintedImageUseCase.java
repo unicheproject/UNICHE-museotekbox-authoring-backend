@@ -24,17 +24,15 @@ public class CreatePrintedImageUseCase {
         this.events = events;
     }
 
-    public PrintedImage execute(UUID orgId, String name, String rfidTag, boolean reusable, Long scanObjectTypeId, String imageUrl) {
+    public PrintedImage execute(UUID orgId, String rfidTag, Long scanObjectTypeId, String type) {
         orgAccessGuard.requireAccess(orgId);
         scanObjectSupport.ensureRfidTagAvailable(rfidTag, null);
 
         PrintedImage printedImage = new PrintedImage();
         printedImage.setOrgId(orgId);
-        printedImage.setName(name);
         printedImage.setRfidTag(rfidTag);
-        printedImage.setReusable(reusable);
         printedImage.setScanObjectType(scanObjectSupport.resolveType(orgId, scanObjectTypeId));
-        printedImage.setImageUrl(imageUrl);
+        printedImage.setType(type);
         PrintedImage saved = scanObjectRepository.save(printedImage);
         events.publishEvent(new CardsChangedEvent(orgId));
         return saved;

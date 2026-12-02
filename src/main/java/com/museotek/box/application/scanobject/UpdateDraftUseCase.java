@@ -26,7 +26,7 @@ public class UpdateDraftUseCase {
         this.events = events;
     }
 
-    public Draft execute(UUID orgId, Long scanObjectId, String name, String rfidTag, boolean reusable, Long scanObjectTypeId) {
+    public Draft execute(UUID orgId, Long scanObjectId, String rfidTag, Long scanObjectTypeId) {
         orgAccessGuard.requireAccess(orgId);
 
         ScanObject scanObject = scanObjectRepository.findByIdAndOrgId(scanObjectId, orgId)
@@ -37,9 +37,7 @@ public class UpdateDraftUseCase {
 
         scanObjectSupport.ensureRfidTagAvailable(rfidTag, scanObjectId);
 
-        draft.setName(name);
         draft.setRfidTag(rfidTag);
-        draft.setReusable(reusable);
         draft.setScanObjectType(scanObjectSupport.resolveType(orgId, scanObjectTypeId));
         Draft saved = scanObjectRepository.save(draft);
         events.publishEvent(new CardsChangedEvent(orgId));
