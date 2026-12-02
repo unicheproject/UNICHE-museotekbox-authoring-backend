@@ -48,7 +48,9 @@ the record of why.
 | Display | display token | CMS, by a manager: "Open display" | `Authorization: Bearer <token>` on `/display/**`; `hello` on `/ws/display` |
 | Box | Box key | CMS, by a manager: "Make key" | `Authorization: Bearer <key>` on `/box/**`; `hello` on `/ws/box` |
 
-Display tokens and Box keys are long random strings (43 characters). The tool shows each one once, when it is made,
+Display tokens are long random strings (43 characters): nobody types them, the display page keeps them in the browser.
+Box keys are 16 characters in groups of four, like `K7QM-3XRD-9FZT-2HWB`, short enough to type by hand on a Box; case
+and dashes don't matter, and I, L and O count as 1, 1 and 0. The tool shows each token or key once, when it is made,
 and stores only its SHA-256 fingerprint. A display token stops working after 30 days unused (each use moves that
 forward), or when a manager revokes it. A Box has one key; making a new one stops the old one at once, and a manager
 can also remove it (for example for a stolen Box). Deleting a Box ends its display tokens and its key. The Box's
@@ -62,7 +64,7 @@ A token or key is never put in a URL, because URLs end up in logs. On a websocke
 
 1. A manager creates the Box in the CMS and assigns experiences to it.
 2. On the Box's page the manager presses "Make key": `POST /api/v1/organisations/{orgId}/boxes/{boxId}/key`. The
-   answer holds the key, this one time.
+   answer holds the key, this one time: `{ "key": "K7QM-3XRD-9FZT-2HWB", "createdAt": "…" }`.
 3. The key is installed on the Box. (How is up to the Box team; see "Still open".)
 
 ### 2. Opening a display (once per TV)
@@ -75,9 +77,11 @@ A token or key is never put in a URL, because URLs end up in logs. On a websocke
 
 ### 3. The Box connects (every start, every reconnect)
 
-1. The Box downloads what it plays: `GET /box/sync` lists itself, its experiences with their versions, the card
-   types and which RFID tag is which card. For each experience whose version changed it calls
-   `GET /box/experiences/{projectId}`, and for each media file it doesn't have yet `GET /box/media/{mediaId}/content`.
+1. The Box downloads what it plays: `GET /box/sync` returns, in one answer, the Box itself, every experience on it
+   with its full content, the card types and which RFID tag is which card. Then, for each media file in the
+   experiences' lists it doesn't have yet, it calls `GET /box/media/{mediaId}/content`. The lists hold only what
+   the Box plays itself (sounds, Box videos); the display's pictures and videos are not downloaded by the Box (see
+   "Media").
 2. It opens `/ws/box` and sends `hello` with its key within 5 seconds. The tool answers `hello.ok`, marks the Box
    online, and tells it whether its display is there (`display.presence`). The display, if connected, hears
    `box.presence` with `online: true`.
@@ -97,7 +101,7 @@ A token or key is never put in a URL, because URLs end up in logs. On a websocke
    (it uses the display) or `PLAYING_ON_BOX` (it doesn't).
 2. The tool keeps the snapshot, writes down what the Box plays (`boxes.current_project_id`, `current_scene_key`)
    when that changed, and passes the snapshot to the display. To it, the tool adds `mediaLinks`: a signed link for
-   every `mediaId` in the snapshot (see "Media for the display").
+   every `mediaId` in the snapshot (see "The display's signed links").
 3. The display draws the scene and answers `scene.shown`. When a video ends it sends `video.ended`; when a file won't
    load, `media.failed`. The tool passes these to the Box.
 4. The Box runs its rules (a card, a timer, a video ending) and sends a new `state` whenever the picture changes. A
@@ -198,7 +202,19 @@ left does nothing. If the Box is not connected, the message is dropped.
 | both | `session.revoked` | `{}` | the token or key stopped working; then closed (1008) |
 | both | `error` | `{ "code", "message", "details", "requestId" }` | see `docs/error-codes.md` |
 
-## Media for the display
+## Media
+
+Each side gets the files it plays itself, from its own endpoint:
+
+| Plays | Files | Endpoint | How it gets the ids |
+|---|---|---|---|
+| Box | `AUDIO` and `BOX_VIDEO` blocks, an effect's `audio`, `boxVideo` and `BOX_AUDIO` sound | `GET /box/media/{mediaId}/content` with its key | each experience's `media` list in `GET /box/sync`; downloaded ahead and kept |
+| display | `IMAGE`, `ILLUSTRATION`, `VIDEO` and `SCREEN` blocks, a `REPLY` picture | `GET /display/media/{mediaId}/content` by signed link | `mediaLinks` in each snapshot; loaded when shown |
+
+A file used on both sides is in the Box's list too. Both endpoints accept any file used by an experience on that Box,
+not only their own side's: the split is in what each side is told to fetch, not a lock.
+
+### The display's signed links
 
 A `<video>` or `<img>` can't send the display token as a header, so the display loads media through signed links:
 `/display/media/{mediaId}/content?session=…&expires=…&signature=…`, relative to the API root. The `signature` is an
@@ -208,8 +224,6 @@ sends the display, under `mediaLinks` (`{ "<mediaId>": "<link>" }`).
 A link works for 12 hours, only while its display is not revoked, and only for media used by an experience on that
 display's Box. The signing key is random at every start of the tool, so a restart ends all links; displays get new
 ones with the next snapshot.
-
-The Box downloads media with its key instead: `GET /box/media/{mediaId}/content`.
 
 ## REST endpoints
 
@@ -234,9 +248,8 @@ For the Box (Box key):
 
 | Method | Path | What |
 |---|---|---|
-| `GET` | `/box/sync` | the Box, its experiences (latest version each), card types, which tag is which card |
-| `GET` | `/box/experiences/{projectId}` | one experience's published content and its media list (with SHA-256) |
-| `GET` | `/box/media/{mediaId}/content` | a media file used on this Box |
+| `GET` | `/box/sync` | the Box, its experiences (latest version each, with content and the media the Box plays itself, with SHA-256), card types, which tag is which card |
+| `GET` | `/box/media/{mediaId}/content` | a media file used on this Box (the Box asks only for those in its `media` lists) |
 
 All paths are under the context path `/museotekbox`.
 

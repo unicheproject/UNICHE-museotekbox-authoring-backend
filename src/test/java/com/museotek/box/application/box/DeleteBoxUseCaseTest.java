@@ -1,8 +1,9 @@
 package com.museotek.box.application.box;
 
+import com.museotek.box.application.authorization.PlatformAdminGuard;
+import com.museotek.box.application.authorization.PlatformAdminRequiredException;
 import com.museotek.box.application.display.DisplaySessionsRevokedEvent;
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
-import com.museotek.box.application.orgaccess.OrgManagerRequiredException;
 import com.museotek.box.domain.box.Box;
 import com.museotek.box.domain.box.BoxNotFoundException;
 import com.museotek.box.infrastructure.repository.BoxRepository;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -25,11 +27,12 @@ import static org.mockito.Mockito.when;
 class DeleteBoxUseCaseTest {
 
     private final OrgAccessGuard orgAccessGuard = mock(OrgAccessGuard.class);
+    private final PlatformAdminGuard platformAdminGuard = mock(PlatformAdminGuard.class);
     private final BoxRepository boxRepository = mock(BoxRepository.class);
     private final DisplaySessionRepository displaySessionRepository = mock(DisplaySessionRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final DeleteBoxUseCase useCase =
-            new DeleteBoxUseCase(orgAccessGuard, boxRepository, displaySessionRepository, events);
+            new DeleteBoxUseCase(orgAccessGuard, platformAdminGuard, boxRepository, displaySessionRepository, events);
 
     @Test
     void success_deletesBoxScopedToOrg() {
@@ -39,7 +42,8 @@ class DeleteBoxUseCaseTest {
 
         useCase.execute(orgId, 1L);
 
-        verify(orgAccessGuard).requireManager(orgId);
+        verify(orgAccessGuard).requireAccess(orgId);
+        verify(platformAdminGuard).requirePlatformAdmin();
         verify(boxRepository).delete(box);
         verifyNoInteractions(events);
     }
@@ -80,11 +84,11 @@ class DeleteBoxUseCaseTest {
     }
 
     @Test
-    void notOrgManager_neverTouchesRepository() {
+    void notPlatformAdmin_neverTouchesRepository() {
         UUID orgId = UUID.randomUUID();
-        when(orgAccessGuard.requireManager(orgId)).thenThrow(new OrgManagerRequiredException("not a manager"));
+        doThrow(new PlatformAdminRequiredException("not an admin")).when(platformAdminGuard).requirePlatformAdmin();
 
-        assertThatThrownBy(() -> useCase.execute(orgId, 1L)).isInstanceOf(OrgManagerRequiredException.class);
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L)).isInstanceOf(PlatformAdminRequiredException.class);
 
         verifyNoInteractions(boxRepository, displaySessionRepository);
     }

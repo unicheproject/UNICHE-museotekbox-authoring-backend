@@ -1,7 +1,8 @@
 package com.museotek.box.application.template;
 
+import com.museotek.box.application.authorization.PlatformAdminGuard;
+import com.museotek.box.application.authorization.PlatformAdminRequiredException;
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
-import com.museotek.box.application.orgaccess.OrgManagerRequiredException;
 import com.museotek.box.domain.template.ExperienceTemplate;
 import com.museotek.box.domain.template.ExperienceTemplateNotFoundException;
 import com.museotek.box.domain.template.TemplateNotEditableException;
@@ -23,8 +24,9 @@ import static org.mockito.Mockito.when;
 class DeleteExperienceTemplateUseCaseTest {
 
     private final OrgAccessGuard orgAccessGuard = mock(OrgAccessGuard.class);
+    private final PlatformAdminGuard platformAdminGuard = mock(PlatformAdminGuard.class);
     private final ExperienceTemplateRepository templateRepository = mock(ExperienceTemplateRepository.class);
-    private final DeleteExperienceTemplateUseCase useCase = new DeleteExperienceTemplateUseCase(orgAccessGuard, templateRepository);
+    private final DeleteExperienceTemplateUseCase useCase = new DeleteExperienceTemplateUseCase(orgAccessGuard, platformAdminGuard, templateRepository);
 
     private final UUID orgId = UUID.randomUUID();
     private final UUID templateId = UUID.randomUUID();
@@ -54,10 +56,10 @@ class DeleteExperienceTemplateUseCaseTest {
     }
 
     @Test
-    void notAManager_touchesNothing() {
-        doThrow(new OrgManagerRequiredException("no")).when(orgAccessGuard).requireManager(orgId);
+    void notPlatformAdmin_touchesNothing() {
+        doThrow(new PlatformAdminRequiredException("no")).when(platformAdminGuard).requirePlatformAdmin();
 
-        assertThatThrownBy(() -> useCase.execute(orgId, templateId)).isInstanceOf(OrgManagerRequiredException.class);
+        assertThatThrownBy(() -> useCase.execute(orgId, templateId)).isInstanceOf(PlatformAdminRequiredException.class);
         verifyNoInteractions(templateRepository);
     }
 

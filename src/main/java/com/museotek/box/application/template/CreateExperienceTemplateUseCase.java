@@ -1,6 +1,7 @@
 package com.museotek.box.application.template;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.museotek.box.application.authorization.PlatformAdminGuard;
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
 import com.museotek.box.domain.template.ExperienceTemplate;
 import com.museotek.box.infrastructure.repository.ExperienceTemplateRepository;
@@ -12,25 +13,29 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Adds one of the organisation's own templates. Managers only, like boxes: a template is offered
- * to every curator of the organisation. Without defaults, the template opens with the frontend's
+ * Adds one of the organisation's own templates. Platform admins only, like boxes: a template is
+ * offered to every curator of the organisation. Without defaults, the template opens with the frontend's
  * built-in settings for its type.
  */
 @Service
 public class CreateExperienceTemplateUseCase {
 
     private final OrgAccessGuard orgAccessGuard;
+    private final PlatformAdminGuard platformAdminGuard;
     private final ExperienceTemplateRepository templateRepository;
     private final Clock clock;
 
-    public CreateExperienceTemplateUseCase(OrgAccessGuard orgAccessGuard, ExperienceTemplateRepository templateRepository, Clock clock) {
+    public CreateExperienceTemplateUseCase(OrgAccessGuard orgAccessGuard, PlatformAdminGuard platformAdminGuard,
+                                           ExperienceTemplateRepository templateRepository, Clock clock) {
         this.orgAccessGuard = orgAccessGuard;
+        this.platformAdminGuard = platformAdminGuard;
         this.templateRepository = templateRepository;
         this.clock = clock;
     }
 
     public ExperienceTemplate execute(UUID orgId, String type, String name, String description, JsonNode defaults) {
-        orgAccessGuard.requireManager(orgId);
+        orgAccessGuard.requireAccess(orgId);
+        platformAdminGuard.requirePlatformAdmin();
 
         ExperienceTemplate template = new ExperienceTemplate();
         template.setId(UUID.randomUUID());

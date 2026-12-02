@@ -1,5 +1,6 @@
 package com.museotek.box.application.box;
 
+import com.museotek.box.application.authorization.PlatformAdminGuard;
 import com.museotek.box.application.display.DisplaySessionsRevokedEvent;
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
 import com.museotek.box.domain.box.Box;
@@ -13,18 +14,23 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
-/** Deletes a Box together with its displays; their connections are closed once the delete commits. */
+/**
+ * Deletes a Box together with its displays; their connections are closed once the delete commits. Platform admins only,
+ * like creating one.
+ */
 @Service
 public class DeleteBoxUseCase {
 
     private final OrgAccessGuard orgAccessGuard;
+    private final PlatformAdminGuard platformAdminGuard;
     private final BoxRepository boxRepository;
     private final DisplaySessionRepository displaySessionRepository;
     private final ApplicationEventPublisher events;
 
-    public DeleteBoxUseCase(OrgAccessGuard orgAccessGuard, BoxRepository boxRepository,
+    public DeleteBoxUseCase(OrgAccessGuard orgAccessGuard, PlatformAdminGuard platformAdminGuard, BoxRepository boxRepository,
                             DisplaySessionRepository displaySessionRepository, ApplicationEventPublisher events) {
         this.orgAccessGuard = orgAccessGuard;
+        this.platformAdminGuard = platformAdminGuard;
         this.boxRepository = boxRepository;
         this.displaySessionRepository = displaySessionRepository;
         this.events = events;
@@ -32,7 +38,8 @@ public class DeleteBoxUseCase {
 
     @Transactional
     public void execute(UUID orgId, Long boxId) {
-        orgAccessGuard.requireManager(orgId);
+        orgAccessGuard.requireAccess(orgId);
+        platformAdminGuard.requirePlatformAdmin();
 
         Box box = boxRepository.findByIdAndOrgId(boxId, orgId)
                 .orElseThrow(() -> new BoxNotFoundException("No box " + boxId + " for org " + orgId));

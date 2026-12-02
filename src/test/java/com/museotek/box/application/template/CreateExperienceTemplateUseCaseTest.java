@@ -2,8 +2,9 @@ package com.museotek.box.application.template;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.museotek.box.application.authorization.PlatformAdminGuard;
+import com.museotek.box.application.authorization.PlatformAdminRequiredException;
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
-import com.museotek.box.application.orgaccess.OrgManagerRequiredException;
 import com.museotek.box.domain.template.ExperienceTemplate;
 import com.museotek.box.domain.template.ExperienceTemplateType;
 import com.museotek.box.domain.template.InvalidTemplateException;
@@ -31,8 +32,9 @@ class CreateExperienceTemplateUseCaseTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final OrgAccessGuard orgAccessGuard = mock(OrgAccessGuard.class);
+    private final PlatformAdminGuard platformAdminGuard = mock(PlatformAdminGuard.class);
     private final ExperienceTemplateRepository templateRepository = mock(ExperienceTemplateRepository.class);
-    private final CreateExperienceTemplateUseCase useCase = new CreateExperienceTemplateUseCase(orgAccessGuard, templateRepository, CLOCK);
+    private final CreateExperienceTemplateUseCase useCase = new CreateExperienceTemplateUseCase(orgAccessGuard, platformAdminGuard, templateRepository, CLOCK);
 
     private final UUID orgId = UUID.randomUUID();
 
@@ -110,11 +112,11 @@ class CreateExperienceTemplateUseCaseTest {
     }
 
     @Test
-    void notAManager_touchesNothing() {
-        doThrow(new OrgManagerRequiredException("no")).when(orgAccessGuard).requireManager(orgId);
+    void notPlatformAdmin_touchesNothing() {
+        doThrow(new PlatformAdminRequiredException("no")).when(platformAdminGuard).requirePlatformAdmin();
 
         assertThatThrownBy(() -> useCase.execute(orgId, "QUIZ", "School Quiz", null, null))
-                .isInstanceOf(OrgManagerRequiredException.class);
+                .isInstanceOf(PlatformAdminRequiredException.class);
         verifyNoInteractions(templateRepository);
     }
 }
