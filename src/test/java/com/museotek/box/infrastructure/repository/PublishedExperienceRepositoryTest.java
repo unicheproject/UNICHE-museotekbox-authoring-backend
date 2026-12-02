@@ -1,9 +1,11 @@
 package com.museotek.box.infrastructure.repository;
 
 import com.museotek.box.domain.box.Box;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.project.Project;
 import com.museotek.box.domain.publish.PublishedExperience;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.support.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,7 +49,7 @@ class PublishedExperienceRepositoryTest {
 
         assertThat(latest.getVersion()).isEqualTo(2);
         assertThat(latest.getMediaIds()).containsExactly(media);
-        assertThat(latest.getCardTypeIds()).containsExactly(7L, 8L);
+        assertThat(latest.getStartCard()).isEqualTo(RED);
         assertThat(latest.getContent()).contains("\"contentSchemaVersion\"");
     }
 
@@ -73,7 +75,7 @@ class PublishedExperienceRepositoryTest {
 
         assertThat(publishedExperienceRepository.findProjectNamesOnBoxWithStartCard(hallA.getId(), quiz.getId(), RED))
                 .containsExactly("Hunt");
-        assertThat(publishedExperienceRepository.findProjectNamesOnBoxWithStartCard(hallA.getId(), quiz.getId(), 99L))
+        assertThat(publishedExperienceRepository.findProjectNamesOnBoxWithStartCard(hallA.getId(), quiz.getId(), new CardRef(CardKind.ACTION_ROLE, "RIGHT")))
                 .isEmpty();
         assertThat(publishedExperienceRepository.findBoxNamesWhereStartCardIsTaken(story.getId(), RED))
                 .containsExactly("Hall A");
@@ -111,15 +113,12 @@ class PublishedExperienceRepositoryTest {
         Project project = project("Quiz");
         String oldMedia = UUID.randomUUID().toString();
         String newMedia = UUID.randomUUID().toString();
-        em.persist(copy(project, 1, 7L, List.of(oldMedia)));
-        em.persist(copy(project, 2, 9L, List.of(newMedia)));
+        em.persist(copy(project, 1, RED, List.of(oldMedia)));
+        em.persist(copy(project, 2, BLUE, List.of(newMedia)));
         em.flush();
 
         assertThat(publishedExperienceRepository.latestCopyUsesMedia(newMedia)).isTrue();
         assertThat(publishedExperienceRepository.latestCopyUsesMedia(oldMedia)).isFalse();
-        assertThat(publishedExperienceRepository.latestCopyUsesCardType(9L)).isTrue();
-        assertThat(publishedExperienceRepository.latestCopyUsesCardType(8L)).isTrue();
-        assertThat(publishedExperienceRepository.latestCopyUsesCardType(7L)).isFalse();
     }
 
     @Test
@@ -147,17 +146,6 @@ class PublishedExperienceRepositoryTest {
     }
 
     @Test
-    void latestCopyStartsWith_looksOnlyAtTheLatestCopy() {
-        Project project = project("Quiz");
-        em.persist(copy(project, 1, RED, List.of()));
-        em.persist(copy(project, 2, BLUE, List.of()));
-        em.flush();
-
-        assertThat(publishedExperienceRepository.latestCopyStartsWith(BLUE)).isTrue();
-        assertThat(publishedExperienceRepository.latestCopyStartsWith(RED)).isFalse();
-    }
-
-    @Test
     void neverPublished_hasNoLatestCopy() {
         assertThat(publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(project().getId())).isEmpty();
     }
@@ -170,8 +158,9 @@ class PublishedExperienceRepositoryTest {
         assertThat(projectRepository.findByIdForUpdate(project.getId())).contains(project);
     }
 
-    private static final Long RED = 7L;
-    private static final Long BLUE = 8L;
+    private static final CardRef RED = new CardRef(CardKind.COLOURED_CARD, "RED");
+    // A start card that differs from RED in its type only, and is a different kind: an image.
+    private static final CardRef BLUE = new CardRef(CardKind.PRINTED_IMAGE, "https://example.org/blue.png");
     private final UUID orgId = UUID.randomUUID();
 
     private Project project() {
@@ -199,9 +188,9 @@ class PublishedExperienceRepositoryTest {
         return copy(project, version, RED, mediaIds);
     }
 
-    private static PublishedExperience copy(Project project, int version, Long startCardTypeId, List<String> mediaIds) {
-        return new PublishedExperience(project, version, project.getName(), ExperienceOutput.DISPLAY, startCardTypeId,
-                "{\"contentSchemaVersion\":1,\"scenes\":[]}", mediaIds, List.of(startCardTypeId, 8L),
+    private static PublishedExperience copy(Project project, int version, CardRef startCard, List<String> mediaIds) {
+        return new PublishedExperience(project, version, project.getName(), ExperienceOutput.DISPLAY, startCard,
+                "{\"contentSchemaVersion\":2,\"scenes\":[]}", mediaIds,
                 Instant.parse("2026-11-03T10:00:00Z"), "someone");
     }
 }

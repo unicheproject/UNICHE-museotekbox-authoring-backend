@@ -1,10 +1,11 @@
 package com.museotek.box.application.experience;
 
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.rule.Rule;
 import com.museotek.box.domain.rule.RuleDestination;
 import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.rule.RuleTrigger;
-import com.museotek.box.domain.scanobject.ScanObjectType;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scene.Scene;
 import com.museotek.box.infrastructure.repository.BlockRepository;
 import com.museotek.box.infrastructure.repository.RuleRepository;
@@ -80,10 +81,8 @@ class ExperienceGapsTest {
 
     @Test
     void specialCards_inTheWrongPlace_areGaps() {
-        ScanObjectType exit = card(9L);
-        exit.setExit(true);
-        ScanObjectType right = card(10L);
-        right.setUniversal(true);
+        CardRef exit = new CardRef(CardKind.ACTION_ROLE, "EXIT");
+        CardRef right = new CardRef(CardKind.ACTION_ROLE, "RIGHT");
         Scene start = scene(1L, "1", "Start", true, exit);
         Scene other = scene(2L, "2", "Quiz", true, right);
         stubScenes(start, other);
@@ -92,8 +91,8 @@ class ExperienceGapsTest {
                 rule(start, "2", RuleTrigger.SCAN, right, List.of())));
 
         assertThat(gaps.find(projectId)).containsExactly(
-                "scene '1' (Start) starts with the Exit card, which only ends visits",
-                "scene '2' (Quiz) starts with a universal card, which works in every experience",
+                "scene '1' (Start) starts with the EXIT card, an action role that behaves the same in every experience",
+                "scene '2' (Quiz) starts with the RIGHT card, an action role that behaves the same in every experience",
                 "rule '1' in scene '1' (Start) waits for the Exit card, which always ends the visit instead");
     }
 
@@ -101,28 +100,27 @@ class ExperienceGapsTest {
         when(sceneRepository.findByProjectIdOrderByPositionAsc(projectId)).thenReturn(List.of(scenes));
     }
 
-    private static Scene scene(Long id, String key, String name, boolean start, ScanObjectType initCard) {
+    private static Scene scene(Long id, String key, String name, boolean start, CardRef startCard) {
         Scene scene = new Scene();
         scene.setId(id);
         scene.setSceneKey(key);
         scene.setName(name);
         scene.setStart(start);
-        scene.setInitCardType(initCard);
+        scene.setStartCard(startCard);
         return scene;
     }
 
-    private static ScanObjectType card(Long id) {
-        ScanObjectType card = new ScanObjectType();
-        card.setId(id);
-        return card;
+    // A different colour per number, so cards can be told apart.
+    private static CardRef card(Long n) {
+        return new CardRef(CardKind.COLOURED_CARD, List.of("RED", "GREEN", "YELLOW", "WHITE").get((int) (n % 4)));
     }
 
-    private static Rule rule(Scene scene, String key, RuleTrigger trigger, ScanObjectType card, List<RuleEffect> effects) {
+    private static Rule rule(Scene scene, String key, RuleTrigger trigger, CardRef card, List<RuleEffect> effects) {
         Rule rule = new Rule();
         rule.setScene(scene);
         rule.setRuleKey(key);
         rule.setTriggerType(trigger);
-        rule.setScanObjectType(card);
+        rule.setCard(card);
         rule.setEffects(effects);
         rule.setDestinationType(RuleDestination.STAY);
         return rule;

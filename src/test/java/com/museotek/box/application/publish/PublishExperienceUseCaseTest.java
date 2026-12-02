@@ -13,11 +13,12 @@ import com.museotek.box.domain.block.Block;
 import com.museotek.box.domain.block.BlockType;
 import com.museotek.box.domain.box.ExperienceNotReadyException;
 import com.museotek.box.domain.box.StartCardInUseException;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceFlow;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.project.Project;
 import com.museotek.box.domain.publish.PublishedExperience;
-import com.museotek.box.domain.scanobject.ScanObjectType;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scene.Scene;
 import com.museotek.box.infrastructure.catalogue.CatalogueNotFoundException;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
@@ -46,6 +47,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PublishExperienceUseCaseTest {
+
+    private static final CardRef RED = new CardRef(CardKind.COLOURED_CARD, "RED");
 
     private static final Instant NOW = Instant.parse("2026-11-03T10:00:00Z");
 
@@ -81,13 +84,12 @@ class PublishExperienceUseCaseTest {
         assertThat(copy.getDocVersion()).isEqualTo(5);
         assertThat(copy.getName()).isEqualTo("Wing");
         assertThat(copy.getOutput()).isEqualTo(ExperienceOutput.DISPLAY);
-        assertThat(copy.getStartCardTypeId()).isEqualTo(7L);
+        assertThat(copy.getStartCard()).isEqualTo(RED);
         assertThat(copy.getContent()).contains("\"sceneKey\":\"1\"");
         assertThat(copy.getMediaIds()).containsExactly(video.toString());
-        assertThat(copy.getCardTypeIds()).containsExactly(7L);
         assertThat(copy.getPublishedAt()).isEqualTo(NOW);
         assertThat(status).isEqualTo(new PublishStatus(1, 5, NOW, false, List.of()));
-        verify(boxStartCards).requireFreeOnAssignedBoxes(projectId, 7L);
+        verify(boxStartCards).requireFreeOnAssignedBoxes(projectId, RED);
     }
 
     @Test
@@ -141,7 +143,7 @@ class PublishExperienceUseCaseTest {
     void warnings_areReturned_butDontStopThePublish() {
         stubReadyDraft();
         when(publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId)).thenReturn(Optional.empty());
-        when(publishWarnings.find(orgId)).thenReturn(List.of("no Exit card"));
+        when(publishWarnings.find(orgId, projectId)).thenReturn(List.of("no Exit card"));
 
         PublishStatus status = useCase.execute(projectId);
 
@@ -155,7 +157,7 @@ class PublishExperienceUseCaseTest {
         when(projectRepository.findByIdForUpdate(projectId)).thenReturn(Optional.of(project));
         when(publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId))
                 .thenReturn(Optional.of(copyOf(project(5), 2)));
-        when(publishWarnings.find(orgId)).thenReturn(List.of("no Exit card"));
+        when(publishWarnings.find(orgId, projectId)).thenReturn(List.of("no Exit card"));
 
         assertThat(useCase.execute(projectId).warnings()).containsExactly("no Exit card");
     }
@@ -179,7 +181,7 @@ class PublishExperienceUseCaseTest {
     void startCardTakenOnAnAssignedBox_isRefused_andNothingIsSaved() {
         stubReadyDraft();
         when(publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId)).thenReturn(Optional.empty());
-        doThrow(new StartCardInUseException("taken")).when(boxStartCards).requireFreeOnAssignedBoxes(projectId, 7L);
+        doThrow(new StartCardInUseException("taken")).when(boxStartCards).requireFreeOnAssignedBoxes(projectId, RED);
 
         assertThatThrownBy(() -> useCase.execute(projectId)).isInstanceOf(StartCardInUseException.class);
 
@@ -219,14 +221,12 @@ class PublishExperienceUseCaseTest {
 
         ExperienceFlow flow = new ExperienceFlow();
         flow.setOutput(ExperienceOutput.DISPLAY);
-        ScanObjectType card = new ScanObjectType();
-        card.setId(7L);
         Scene start = new Scene();
         start.setSceneKey("1");
         start.setName("Start");
         start.setPosition(0);
         start.setStart(true);
-        start.setInitCardType(card);
+        start.setStartCard(RED);
         Block block = new Block();
         block.setBlockKey("b1");
         block.setType(BlockType.VIDEO);
@@ -250,7 +250,7 @@ class PublishExperienceUseCaseTest {
     }
 
     private static PublishedExperience copyOf(Project draft, int version) {
-        return new PublishedExperience(draft, version, "Wing", ExperienceOutput.DISPLAY, 7L, "{}", List.of(), List.of(7L),
+        return new PublishedExperience(draft, version, "Wing", ExperienceOutput.DISPLAY, RED, "{}", List.of(),
                 NOW.minusSeconds(3600), "someone");
     }
 }

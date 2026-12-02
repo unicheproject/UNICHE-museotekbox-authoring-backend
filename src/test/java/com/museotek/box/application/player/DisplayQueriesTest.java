@@ -7,6 +7,7 @@ import com.museotek.box.application.player.GetDisplayIdleQuery.StartCard;
 import com.museotek.box.application.player.GetDisplayMediaQuery.DisplayMedia;
 import com.museotek.box.domain.box.Box;
 import com.museotek.box.domain.box.BoxStatus;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.display.DisplaySession;
 import com.museotek.box.domain.display.InvalidMediaLinkException;
 import com.museotek.box.domain.experience.ExperienceOutput;
@@ -14,12 +15,11 @@ import com.museotek.box.domain.media.Media;
 import com.museotek.box.domain.media.MediaNotFoundException;
 import com.museotek.box.domain.project.Project;
 import com.museotek.box.domain.publish.PublishedExperience;
-import com.museotek.box.domain.scanobject.ScanObjectType;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.infrastructure.repository.BoxRepository;
 import com.museotek.box.infrastructure.repository.DisplaySessionRepository;
 import com.museotek.box.infrastructure.repository.MediaRepository;
 import com.museotek.box.infrastructure.repository.PublishedExperienceRepository;
-import com.museotek.box.infrastructure.repository.ScanObjectTypeRepository;
 import com.museotek.box.infrastructure.storage.MediaStorage;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
@@ -47,14 +47,13 @@ class DisplayQueriesTest {
 
     private final BoxRepository boxRepository = mock(BoxRepository.class);
     private final PublishedExperienceRepository publishedRepository = mock(PublishedExperienceRepository.class);
-    private final ScanObjectTypeRepository cardTypeRepository = mock(ScanObjectTypeRepository.class);
     private final DisplaySessionRepository sessionRepository = mock(DisplaySessionRepository.class);
     private final MediaRepository mediaRepository = mock(MediaRepository.class);
     private final MediaStorage mediaStorage = mock(MediaStorage.class);
     private final DisplayMediaLinks links = mock(DisplayMediaLinks.class);
 
     private final GetDisplayIdleQuery idle =
-            new GetDisplayIdleQuery(boxRepository, publishedRepository, cardTypeRepository);
+            new GetDisplayIdleQuery(boxRepository, publishedRepository);
     private final GetDisplayMediaQuery media = new GetDisplayMediaQuery(links, sessionRepository,
             new GetMediaOnBoxQuery(publishedRepository, mediaRepository, mediaStorage), CLOCK);
 
@@ -71,14 +70,10 @@ class DisplayQueriesTest {
         box.setName("Hall A");
         box.setStatus(BoxStatus.ONLINE);
         when(boxRepository.findById(7L)).thenReturn(Optional.of(box));
-        ScanObjectType muses = new ScanObjectType();
-        muses.setId(3L);
-        muses.setName("Muses");
-        when(cardTypeRepository.findByOrgId(orgId)).thenReturn(List.of(muses));
         Project project = new Project();
         project.setId(UUID.randomUUID());
         when(publishedRepository.findLatestCopiesOnBox(7L)).thenReturn(List.of(new PublishedExperience(project, 2,
-                "Art out of the box", ExperienceOutput.DISPLAY, 3L, "{}", List.of(), List.of(3L), NOW, "someone")));
+                "Art out of the box", ExperienceOutput.DISPLAY, new CardRef(CardKind.COLOURED_CARD, "RED"), "{}", List.of(), NOW, "someone")));
 
         DisplayIdleView view = idle.execute(new PlayerDisplayView(sessionId, 7L, orgId, "Museum of Art"));
 
@@ -87,7 +82,7 @@ class DisplayQueriesTest {
         assertThat(view.boxName()).isEqualTo("Hall A");
         assertThat(view.boxStatus()).isEqualTo(BoxStatus.ONLINE);
         assertThat(view.experiences()).containsExactly(new IdleExperience(project.getId(), "Art out of the box",
-                ExperienceOutput.DISPLAY, new StartCard(3L, "Muses")));
+                ExperienceOutput.DISPLAY, new StartCard("COLOURED_CARD", "RED")));
     }
 
     @Test

@@ -10,13 +10,12 @@ import com.museotek.box.domain.media.Media;
 import com.museotek.box.domain.media.MediaKind;
 import com.museotek.box.domain.project.Project;
 import com.museotek.box.domain.publish.PublishedExperience;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scanobject.ScanObject;
-import com.museotek.box.domain.scanobject.ScanObjectType;
 import com.museotek.box.infrastructure.repository.BoxRepository;
 import com.museotek.box.infrastructure.repository.MediaRepository;
 import com.museotek.box.infrastructure.repository.PublishedExperienceRepository;
 import com.museotek.box.infrastructure.repository.ScanObjectRepository;
-import com.museotek.box.infrastructure.repository.ScanObjectTypeRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -33,13 +32,15 @@ import static org.mockito.Mockito.when;
 
 class GetBoxForPlayerQueryTest {
 
+    private static final CardRef RED = new CardRef(CardKind.COLOURED_CARD, "RED");
+    private static final CardRef GREEN = new CardRef(CardKind.COLOURED_CARD, "GREEN");
+
     private final BoxRepository boxRepository = mock(BoxRepository.class);
     private final PublishedExperienceRepository publishedExperienceRepository = mock(PublishedExperienceRepository.class);
-    private final ScanObjectTypeRepository scanObjectTypeRepository = mock(ScanObjectTypeRepository.class);
     private final ScanObjectRepository scanObjectRepository = mock(ScanObjectRepository.class);
     private final MediaRepository mediaRepository = mock(MediaRepository.class);
     private final GetBoxForPlayerQuery query = new GetBoxForPlayerQuery(
-            boxRepository, publishedExperienceRepository, scanObjectTypeRepository, scanObjectRepository,
+            boxRepository, publishedExperienceRepository, scanObjectRepository,
             mediaRepository, new PublishedContentMapper(new ObjectMapper()));
 
     private static final Instant PUBLISHED = Instant.parse("2026-11-03T10:00:00Z");
@@ -54,23 +55,21 @@ class GetBoxForPlayerQueryTest {
     }
 
     @Test
-    void theBox_comesWithItsLatestCopies_andTheOrgsCardTypes() {
+    void theBox_comesWithItsLatestCopies_andTheirStartCards() {
         Box box = box();
         Project project = project();
-        PublishedExperience copy = new PublishedExperience(project, 3, "Wing", ExperienceOutput.BOX, 7L, "{}",
-                List.of(), List.of(7L), PUBLISHED, "someone");
-        ScanObjectType red = cardType(7L);
+        PublishedExperience copy = new PublishedExperience(project, 3, "Wing", ExperienceOutput.BOX, RED, "{}",
+                List.of(), PUBLISHED, "someone");
         when(boxRepository.findById(1L)).thenReturn(Optional.of(box));
         when(publishedExperienceRepository.findLatestCopiesOnBox(1L)).thenReturn(List.of(copy));
-        when(scanObjectTypeRepository.findByOrgId(orgId)).thenReturn(List.of(red));
         when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of());
 
         PlayerBoxView view = query.execute(1L);
 
         assertThat(view.box()).isEqualTo(new PlayerBoxView.BoxSummary(1L, orgId, "Hall A"));
         assertThat(view.experiences()).containsExactly(new PlayerExperienceCopy(
-                new PlayerExperience(project.getId(), "Wing", 3, ExperienceOutput.BOX, 7L), PUBLISHED, "{}", List.of()));
-        assertThat(view.cardTypes()).containsExactly(new PlayerBoxView.CardType(7L, red.getName(), false, false));
+                new PlayerExperience(project.getId(), "Wing", 3, ExperienceOutput.BOX,
+                        new PlayerExperience.StartCard("COLOURED_CARD", "RED")), PUBLISHED, "{}", List.of()));
     }
 
     @Test
@@ -84,9 +83,9 @@ class GetBoxForPlayerQueryTest {
                 + "{\"type\":\"BOX_VIDEO\",\"content\":{\"mediaId\":\"" + boxVideo + "\"}}],"
                 + "\"rules\":[{\"effects\":[{\"type\":\"REPLY\",\"media\":\"" + picture
                 + "\",\"audio\":\"" + replySound + "\"}]}]}]}";
-        PublishedExperience copy = new PublishedExperience(project(), 4, "Wing", ExperienceOutput.DISPLAY, 7L, content,
+        PublishedExperience copy = new PublishedExperience(project(), 4, "Wing", ExperienceOutput.DISPLAY, RED, content,
                 List.of(video.toString(), picture.toString(), boxVideo.toString(), replySound.toString()),
-                List.of(7L), PUBLISHED, "someone");
+                PUBLISHED, "someone");
         when(boxRepository.findById(1L)).thenReturn(Optional.of(box()));
         when(publishedExperienceRepository.findLatestCopiesOnBox(1L)).thenReturn(List.of(copy));
         when(mediaRepository.findAllById(new LinkedHashSet<>(List.of(boxVideo, replySound)))).thenReturn(List.of(
@@ -105,10 +104,10 @@ class GetBoxForPlayerQueryTest {
         UUID sound = UUID.randomUUID();
         String content = "{\"scenes\":[{\"blocks\":[{\"type\":\"AUDIO\",\"content\":{\"mediaId\":\"" + sound
                 + "\"}}],\"rules\":[]}]}";
-        PublishedExperience wing = new PublishedExperience(project(), 1, "Wing", ExperienceOutput.BOX, 7L, content,
-                List.of(sound.toString()), List.of(7L), PUBLISHED, "someone");
-        PublishedExperience hall = new PublishedExperience(project(), 2, "Hall", ExperienceOutput.BOX, 8L, content,
-                List.of(sound.toString()), List.of(8L), PUBLISHED, "someone");
+        PublishedExperience wing = new PublishedExperience(project(), 1, "Wing", ExperienceOutput.BOX, RED, content,
+                List.of(sound.toString()), PUBLISHED, "someone");
+        PublishedExperience hall = new PublishedExperience(project(), 2, "Hall", ExperienceOutput.BOX, GREEN, content,
+                List.of(sound.toString()), PUBLISHED, "someone");
         when(boxRepository.findById(1L)).thenReturn(Optional.of(box()));
         when(publishedExperienceRepository.findLatestCopiesOnBox(1L)).thenReturn(List.of(wing, hall));
         when(mediaRepository.findAllById(any())).thenReturn(List.of(media(sound, MediaKind.AUDIO, "audio/mpeg")));
@@ -120,22 +119,16 @@ class GetBoxForPlayerQueryTest {
     }
 
     @Test
-    void cardsWithoutATagOrACardType_areLeftOut_withTheirKindAndType() {
-        ScanObjectType answerA = cardType(7L);
+    void taggedCards_areSentWithTheirKindAndType_butNotUntaggedOnesOrDrafts() {
+        ScanObject draft = new ScanObject();
+        draft.setKind(CardKind.DRAFT);
+        draft.setRfidTag("04D1");
         when(boxRepository.findById(1L)).thenReturn(Optional.of(box()));
         when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(
-                card("04A1", answerA), card(null, answerA), card("04B2", null)));
+                card("04A1"), card(null), actionRole("04E1", "EXIT"), actionRole(null, "RIGHT"), draft));
 
-        assertThat(query.execute(1L).scanObjects()).containsExactly(new PlayerScanObject("04A1", 7L, "COLOURED_CARD", "RED"));
-    }
-
-    @Test
-    void anActionRole_isSentWithoutACardType_butNotWithoutATag() {
-        when(boxRepository.findById(1L)).thenReturn(Optional.of(box()));
-        when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(
-                actionRole("04E1", "EXIT"), actionRole(null, "RIGHT")));
-
-        assertThat(query.execute(1L).scanObjects()).containsExactly(new PlayerScanObject("04E1", null, "ACTION_ROLE", "EXIT"));
+        assertThat(query.execute(1L).scanObjects()).containsExactly(
+                new PlayerScanObject("04A1", "COLOURED_CARD", "RED"), new PlayerScanObject("04E1", "ACTION_ROLE", "EXIT"));
     }
 
     private Box box() {
@@ -162,12 +155,6 @@ class GetBoxForPlayerQueryTest {
         return media;
     }
 
-    private static ScanObjectType cardType(Long id) {
-        ScanObjectType type = new ScanObjectType();
-        type.setId(id);
-        return type;
-    }
-
     private static ScanObject actionRole(String rfidTag, String type) {
         ScanObject card = new ScanObject();
         card.setKind(CardKind.ACTION_ROLE);
@@ -176,12 +163,11 @@ class GetBoxForPlayerQueryTest {
         return card;
     }
 
-    private static ScanObject card(String rfidTag, ScanObjectType type) {
+    private static ScanObject card(String rfidTag) {
         ScanObject card = new ScanObject();
         card.setKind(CardKind.COLOURED_CARD);
         card.setType("RED");
         card.setRfidTag(rfidTag);
-        card.setScanObjectType(type);
         return card;
     }
 }

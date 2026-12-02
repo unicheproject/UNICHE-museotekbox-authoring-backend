@@ -1,6 +1,7 @@
 package com.museotek.box.application.experience;
 
 import com.museotek.box.application.experience.ExperienceDocument.BlockDocument;
+import com.museotek.box.application.experience.ExperienceDocument.CardDocument;
 import com.museotek.box.application.experience.ExperienceDocument.DestinationDocument;
 import com.museotek.box.application.experience.ExperienceDocument.FlowDocument;
 import com.museotek.box.application.experience.ExperienceDocument.RuleDocument;
@@ -8,9 +9,9 @@ import com.museotek.box.application.experience.ExperienceDocument.SceneDocument;
 import com.museotek.box.application.experience.ExperienceDocument.TriggerDocument;
 import com.museotek.box.application.experience.ExperienceDocument.VariableDocument;
 import com.museotek.box.application.projectaccess.ProjectAccessGuard;
-import com.museotek.box.application.scanobject.ScanObjectSupport;
 import com.museotek.box.domain.block.Block;
 import com.museotek.box.domain.block.BlockType;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceFlow;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.experience.ExperienceValidationException;
@@ -24,7 +25,7 @@ import com.museotek.box.domain.rule.Rule;
 import com.museotek.box.domain.rule.RuleDestination;
 import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.rule.RuleTrigger;
-import com.museotek.box.domain.scanobject.ScanObjectTypeNotFoundException;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scene.Scene;
 import com.museotek.box.infrastructure.catalogue.CatalogueForbiddenException;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
@@ -34,8 +35,6 @@ import com.museotek.box.infrastructure.repository.ExperienceVariableRepository;
 import com.museotek.box.infrastructure.repository.MediaRepository;
 import com.museotek.box.infrastructure.repository.ProjectRepository;
 import com.museotek.box.infrastructure.repository.RuleRepository;
-import com.museotek.box.infrastructure.repository.ScanObjectRepository;
-import com.museotek.box.infrastructure.repository.ScanObjectTypeRepository;
 import com.museotek.box.infrastructure.repository.SceneRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -65,14 +64,11 @@ class SaveExperienceUseCaseTest {
     private final ExperienceFlowRepository experienceFlowRepository = mock(ExperienceFlowRepository.class);
     private final ExperienceVariableRepository experienceVariableRepository = mock(ExperienceVariableRepository.class);
     private final MediaRepository mediaRepository = mock(MediaRepository.class);
-    private final ScanObjectRepository scanObjectRepository = mock(ScanObjectRepository.class);
-    private final ScanObjectTypeRepository scanObjectTypeRepository = mock(ScanObjectTypeRepository.class);
-    private final ScanObjectSupport scanObjectSupport = new ScanObjectSupport(scanObjectRepository, scanObjectTypeRepository);
     private final ExperienceDocumentValidator validator = new ExperienceDocumentValidator();
 
     private final SaveExperienceUseCase useCase = new SaveExperienceUseCase(
             projectAccessGuard, projectRepository, sceneRepository, blockRepository, ruleRepository,
-            experienceFlowRepository, experienceVariableRepository, mediaRepository, scanObjectSupport, validator);
+            experienceFlowRepository, experienceVariableRepository, mediaRepository, validator);
 
     private static final FlowDocument FLOW = new FlowDocument(1, "{\"details\":{},\"islands\":[]}");
 
@@ -213,17 +209,32 @@ class SaveExperienceUseCaseTest {
     }
 
     @Test
-    void unknownInitCardType_propagatesScanObjectTypeNotFoundException() {
+    void cards_areStoredTheWayTheRulesWriteThem() {
         Project project = project(0, 1, 1, 1);
         stubAccessAndEmptyProject(project);
-        when(scanObjectTypeRepository.findByIdAndOrgId(99L, orgId)).thenReturn(Optional.empty());
+        RuleDocument rule = new RuleDocument("1", 0, new TriggerDocument("SCAN", new CardDocument("ACTION_ROLE", "right"), null),
+                List.of(), List.of(), new DestinationDocument("STAY", null, null));
+        SceneDocument scene = new SceneDocument("1", "A", 0, true, new CardDocument("COLOURED_CARD", " red "), List.of(), List.of(rule));
 
-        SceneDocument scene = new SceneDocument("1", "A", 0, true, 99L, List.of(), List.of());
+        ExperienceView view = useCase.execute(projectId, 0, document(List.of(scene)));
+
+        assertThat(view.scenes().get(0).scene().getStartCard()).isEqualTo(new CardRef(CardKind.COLOURED_CARD, "RED"));
+        assertThat(view.scenes().get(0).rules().get(0).getCard()).isEqualTo(new CardRef(CardKind.ACTION_ROLE, "RIGHT"));
+    }
+
+    @Test
+    void aCardThatDoesNotFitItsKind_isRefused() {
+        Project project = project(0, 1, 1, 1);
+        stubAccessAndEmptyProject(project);
+
+        SceneDocument scene = new SceneDocument("1", "A", 0, true, new CardDocument("PRINTED_IMAGE", "RED"), List.of(), List.of());
 
         assertThatThrownBy(() -> useCase.execute(projectId, 0, document(List.of(scene))))
-                .isInstanceOf(ScanObjectTypeNotFoundException.class);
+                .isInstanceOf(ExperienceValidationException.class)
+                .satisfies(e -> assertThat(((ExperienceValidationException) e).getErrors())
+                        .anyMatch(msg -> msg.contains("start card") && msg.contains("only a COLOURED_CARD")));
 
-        verify(sceneRepository, org.mockito.Mockito.never()).save(any());
+        assertNoWritesHappened();
     }
 
     @Test

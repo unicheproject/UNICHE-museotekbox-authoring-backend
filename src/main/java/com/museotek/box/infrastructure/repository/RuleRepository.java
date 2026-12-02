@@ -11,7 +11,6 @@ import java.util.List;
 public interface RuleRepository extends JpaRepository<Rule, Long> {
     List<Rule> findBySceneIdInOrderByPositionAsc(Collection<Long> sceneIds);
 
-    boolean existsByScanObjectTypeId(Long scanObjectTypeId);
 
     // effects is a jsonb array; any of an effect's media fields may hold a media library id.
     @Query(value = """

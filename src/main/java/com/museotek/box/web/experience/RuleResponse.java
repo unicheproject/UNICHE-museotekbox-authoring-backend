@@ -3,7 +3,6 @@ package com.museotek.box.web.experience;
 import com.museotek.box.domain.rule.Rule;
 import com.museotek.box.domain.rule.RuleCondition;
 import com.museotek.box.domain.rule.RuleEffect;
-import com.museotek.box.domain.scanobject.ScanObjectType;
 
 import java.util.List;
 
@@ -17,21 +16,15 @@ public record RuleResponse(
         DestinationResponse destination
 ) {
 
-    public record TriggerResponse(String type, Long scanObjectTypeId, Integer seconds) {
+    public record TriggerResponse(String type, ExperienceWriteRequest.CardRequest card, Integer seconds) {
     }
 
     public record DestinationResponse(String type, String targetSceneKey, List<String> targetSceneKeys) {
     }
 
     public static RuleResponse from(Rule rule) {
-        ScanObjectType scanObjectType = rule.getScanObjectType();
-        Long scanObjectTypeId;
-        if (scanObjectType != null) {
-            scanObjectTypeId = scanObjectType.getId();
-        } else {
-            scanObjectTypeId = null;
-        }
-        TriggerResponse trigger = new TriggerResponse(rule.getTriggerType().name(), scanObjectTypeId, rule.getTriggerSeconds());
+        TriggerResponse trigger = new TriggerResponse(rule.getTriggerType().name(),
+                ExperienceWriteRequest.CardRequest.from(rule.getCard()), rule.getTriggerSeconds());
         DestinationResponse destination = new DestinationResponse(rule.getDestinationType().name(), rule.getTargetSceneKey(),
                 rule.getTargetSceneKeys());
         return new RuleResponse(rule.getRuleKey(), rule.getPosition(), trigger, rule.getConditions(), rule.getEffects(), destination);

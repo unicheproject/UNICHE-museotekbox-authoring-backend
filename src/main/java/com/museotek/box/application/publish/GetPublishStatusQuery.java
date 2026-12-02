@@ -38,6 +38,6 @@ public class GetPublishStatusQuery {
         PublishedExperience latest = publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId)
                 .orElseThrow(() -> new ExperienceNotPublishedException("Experience " + projectId + " has never been published"));
         Project project = projectRepository.findById(projectId).orElseThrow();
-        return PublishStatus.of(latest, project, publishWarnings.find(UUID.fromString(catalogueProject.orgId())));
+        return PublishStatus.of(latest, project, publishWarnings.find(UUID.fromString(catalogueProject.orgId()), projectId));
     }
 }

@@ -74,7 +74,7 @@ public class AssignProjectToBoxUseCase {
         PublishedExperience latest = publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId)
                 .orElseThrow(() -> new UnpublishedExperienceNotAssignableException(
                         "Experience " + projectId + " has never been published, so it can't be assigned to a box yet"));
-        boxStartCards.requireFreeOnBox(boxId, projectId, latest.getStartCardTypeId());
+        boxStartCards.requireFreeOnBox(boxId, projectId, latest.getStartCard());
 
         box.getAssignedProjects().add(projectRepository.getReferenceById(projectId));
         events.publishEvent(new BoxesNeedSyncEvent(List.of(boxId)));

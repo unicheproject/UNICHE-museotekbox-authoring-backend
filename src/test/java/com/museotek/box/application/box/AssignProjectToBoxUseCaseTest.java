@@ -7,10 +7,12 @@ import com.museotek.box.domain.box.Box;
 import com.museotek.box.domain.box.BoxNotFoundException;
 import com.museotek.box.domain.box.ProjectNotInBoxOrgException;
 import com.museotek.box.domain.box.StartCardInUseException;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.project.Project;
 import com.museotek.box.domain.publish.PublishedExperience;
 import com.museotek.box.domain.publish.UnpublishedExperienceNotAssignableException;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.infrastructure.catalogue.CatalogueForbiddenException;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
 import com.museotek.box.infrastructure.repository.BoxRepository;
@@ -34,6 +36,8 @@ import static org.mockito.Mockito.when;
 
 class AssignProjectToBoxUseCaseTest {
 
+    private static final CardRef RED = new CardRef(CardKind.COLOURED_CARD, "RED");
+
     private final OrgAccessGuard orgAccessGuard = mock(OrgAccessGuard.class);
     private final ProjectAccessGuard projectAccessGuard = mock(ProjectAccessGuard.class);
     private final BoxRepository boxRepository = mock(BoxRepository.class);
@@ -56,12 +60,12 @@ class AssignProjectToBoxUseCaseTest {
         when(projectAccessGuard.requireAccess(projectId)).thenReturn(catalogueProject(orgId));
         when(projectRepository.getReferenceById(projectId)).thenReturn(project);
         when(publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId))
-                .thenReturn(Optional.of(copyStartingWith(project, 7L)));
+                .thenReturn(Optional.of(copyStartingWith(project, RED)));
 
         useCase.execute(orgId, 1L, projectId);
 
         assertThat(box.getAssignedProjects()).containsExactly(project);
-        verify(boxStartCards).requireFreeOnBox(1L, projectId, 7L);
+        verify(boxStartCards).requireFreeOnBox(1L, projectId, RED);
         verify(events).publishEvent(new BoxesNeedSyncEvent(List.of(1L)));
     }
 
@@ -100,8 +104,8 @@ class AssignProjectToBoxUseCaseTest {
         when(boxRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(box));
         when(projectAccessGuard.requireAccess(projectId)).thenReturn(catalogueProject(orgId));
         when(publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId))
-                .thenReturn(Optional.of(copyStartingWith(projectWithId(projectId), 7L)));
-        doThrow(new StartCardInUseException("taken")).when(boxStartCards).requireFreeOnBox(1L, projectId, 7L);
+                .thenReturn(Optional.of(copyStartingWith(projectWithId(projectId), RED)));
+        doThrow(new StartCardInUseException("taken")).when(boxStartCards).requireFreeOnBox(1L, projectId, RED);
 
         assertThatThrownBy(() -> useCase.execute(orgId, 1L, projectId)).isInstanceOf(StartCardInUseException.class);
 
@@ -149,9 +153,9 @@ class AssignProjectToBoxUseCaseTest {
         verifyNoInteractions(boxRepository);
     }
 
-    private static PublishedExperience copyStartingWith(Project project, Long cardTypeId) {
-        return new PublishedExperience(project, 1, "Wing", ExperienceOutput.DISPLAY, cardTypeId, "{}",
-                List.of(), List.of(cardTypeId), Instant.now(), "someone");
+    private static PublishedExperience copyStartingWith(Project project, CardRef card) {
+        return new PublishedExperience(project, 1, "Wing", ExperienceOutput.DISPLAY, card, "{}",
+                List.of(), Instant.now(), "someone");
     }
 
     private static Project projectWithId(UUID id) {

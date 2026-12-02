@@ -11,7 +11,6 @@ import com.museotek.box.infrastructure.repository.BoxRepository;
 import com.museotek.box.infrastructure.repository.MediaRepository;
 import com.museotek.box.infrastructure.repository.PublishedExperienceRepository;
 import com.museotek.box.infrastructure.repository.ScanObjectRepository;
-import com.museotek.box.infrastructure.repository.ScanObjectTypeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,15 +24,13 @@ import java.util.stream.Collectors;
 
 /**
  * Everything a Box runs: the latest copy of each experience on it with its content and the media the Box plays itself
- * (sounds, Box videos; the display fetches its own pictures and videos), the org's card types and which tag is which
- * card. Reads local tables only, never Catalogue, so museums keep playing when Catalogue is down.
+ * (sounds, Box videos; the display fetches its own pictures and videos), and which tag is which kind of card. Reads local tables only, never Catalogue, so museums keep playing when Catalogue is down.
  */
 @Service
 public class GetBoxForPlayerQuery {
 
     private final BoxRepository boxRepository;
     private final PublishedExperienceRepository publishedExperienceRepository;
-    private final ScanObjectTypeRepository scanObjectTypeRepository;
     private final ScanObjectRepository scanObjectRepository;
     private final MediaRepository mediaRepository;
     private final PublishedContentMapper contentMapper;
@@ -41,38 +38,30 @@ public class GetBoxForPlayerQuery {
     public GetBoxForPlayerQuery(
             BoxRepository boxRepository,
             PublishedExperienceRepository publishedExperienceRepository,
-            ScanObjectTypeRepository scanObjectTypeRepository,
             ScanObjectRepository scanObjectRepository,
             MediaRepository mediaRepository,
             PublishedContentMapper contentMapper
     ) {
         this.boxRepository = boxRepository;
         this.publishedExperienceRepository = publishedExperienceRepository;
-        this.scanObjectTypeRepository = scanObjectTypeRepository;
         this.scanObjectRepository = scanObjectRepository;
         this.mediaRepository = mediaRepository;
         this.contentMapper = contentMapper;
     }
 
-    // Read-only transaction: the scan objects' card types are lazy.
+    // Read-only: one consistent read of copies, media and cards.
     @Transactional(readOnly = true)
     public PlayerBoxView execute(Long boxId) {
         Box box = boxRepository.findById(boxId).orElseThrow(() -> new BoxNotFoundException("No box " + boxId));
 
         List<PlayerExperienceCopy> experiences = experiences(publishedExperienceRepository.findLatestCopiesOnBox(boxId));
-        // A card without a tag can't be scanned. Rules still find cards by card type, so one without a card type means
-        // nothing to them, except an action role, which its type alone gives a meaning (EXIT ends the visit).
+        // A card without a tag can't be scanned, and a draft has no type, so no rule waits for it.
         List<PlayerScanObject> scanObjects = scanObjectRepository.findByOrgId(box.getOrgId()).stream()
                 .filter(GetBoxForPlayerQuery::isPlayable)
-                .map(card -> new PlayerScanObject(card.getRfidTag(),
-                        card.getScanObjectType() != null ? card.getScanObjectType().getId() : null,
-                        card.getKind().name(), card.getType()))
-                .toList();
-        List<PlayerBoxView.CardType> cardTypes = scanObjectTypeRepository.findByOrgId(box.getOrgId()).stream()
-                .map(type -> new PlayerBoxView.CardType(type.getId(), type.getName(), type.isUniversal(), type.isExit()))
+                .map(card -> new PlayerScanObject(card.getRfidTag(), card.getKind().name(), card.getType()))
                 .toList();
         return new PlayerBoxView(new PlayerBoxView.BoxSummary(box.getId(), box.getOrgId(), box.getName()),
-                experiences, cardTypes, scanObjects);
+                experiences, scanObjects);
     }
 
     // The media of all copies in one query; each copy lists only the files the Box plays itself.
@@ -110,7 +99,6 @@ public class GetBoxForPlayerQuery {
     }
 
     private static boolean isPlayable(ScanObject card) {
-        return card.getRfidTag() != null
-                && (card.getScanObjectType() != null || card.getKind() == CardKind.ACTION_ROLE);
+        return card.getRfidTag() != null && card.getKind() != CardKind.DRAFT;
     }
 }

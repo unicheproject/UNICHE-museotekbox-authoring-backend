@@ -1,8 +1,11 @@
 package com.museotek.box.domain.rule;
 
-import com.museotek.box.domain.scanobject.ScanObjectType;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scene.Scene;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -49,9 +52,13 @@ public class Rule {
     @Column(name = "trigger_type", nullable = false, length = 31)
     private RuleTrigger triggerType;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "scan_object_type_id")
-    private ScanObjectType scanObjectType;
+    // The card a SCAN rule waits for: any card of this kind and type.
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "kind", column = @Column(name = "card_kind")),
+            @AttributeOverride(name = "type", column = @Column(name = "card_type"))
+    })
+    private CardRef card;
 
     @Column(name = "trigger_seconds")
     private Integer triggerSeconds;

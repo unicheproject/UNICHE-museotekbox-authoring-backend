@@ -1,6 +1,7 @@
 package com.museotek.box.application.experience;
 
 import com.museotek.box.application.experience.ExperienceDocument.BlockDocument;
+import com.museotek.box.application.experience.ExperienceDocument.CardDocument;
 import com.museotek.box.application.experience.ExperienceDocument.DestinationDocument;
 import com.museotek.box.application.experience.ExperienceDocument.FlowDocument;
 import com.museotek.box.application.experience.ExperienceDocument.RuleDocument;
@@ -341,7 +342,7 @@ class ExperienceDocumentValidatorTest {
     void quizStyleRules_areValid() {
         // What the prototype generates for a question: right card -> reply + score + next,
         // anything else -> reply, stay; nobody playing -> end.
-        RuleDocument right = rule("1", 0, scan(5L), null, List.of(reply("green"), addNumber("correct", 1)), goTo("2"));
+        RuleDocument right = rule("1", 0, scan(new CardDocument("COLOURED_CARD", "RED")), null, List.of(reply("green"), addNumber("correct", 1)), goTo("2"));
         RuleDocument other = rule("2", 1, trigger("SCAN_OTHER"), null, List.of(reply("red"), addNumber("wrong", 1)), STAY);
         RuleDocument idle = rule("3", 2, new TriggerDocument("TIMER_ELAPSED", null, 30), null, List.of(), END);
         RuleDocument win = rule("4", 0, trigger("SCENE_ENTERED"), new RuleCondition("VAR_CMP", "correct", "GTE", "2"),
@@ -366,11 +367,30 @@ class ExperienceDocumentValidatorTest {
     }
 
     @Test
+    void cards_mustFitTheirKind_andCanNotBeADraft() {
+        RuleDocument colourOnImage = rule("1", 0, scan(new CardDocument("PRINTED_IMAGE", "RED")), null, List.of(), STAY);
+        RuleDocument draft = rule("2", 1, scan(new CardDocument("DRAFT", null)), null, List.of(), STAY);
+        RuleDocument unknownKind = rule("3", 2, scan(new CardDocument("STICKER", "x")), null, List.of(), STAY);
+        RuleDocument fine = rule("4", 3, scan(new CardDocument("ACTION_ROLE", "right")), null, List.of(), STAY);
+        SceneDocument start = new SceneDocument("1", "Start", 0, true, new CardDocument("COLOURED_CARD", "PURPLE"), List.of(),
+                List.of(colourOnImage, draft, unknownKind, fine));
+
+        ExperienceValidationResult result = validator.validate(document(List.of(start)), EMPTY_PROJECT_CONTEXT);
+
+        assertThat(result.errors())
+                .anyMatch(e -> e.contains("rule '1' card") && e.contains("only a COLOURED_CARD"))
+                .anyMatch(e -> e.contains("rule '2' card can't be a DRAFT"))
+                .anyMatch(e -> e.contains("rule '3' card") && e.contains("Unknown kind STICKER"))
+                .anyMatch(e -> e.contains("scene '1' start card") && e.contains("not PURPLE"))
+                .noneMatch(e -> e.contains("rule '4'"));
+    }
+
+    @Test
     void invalidTriggers_areRejected() {
         RuleDocument unknown = rule("1", 0, trigger("TAG_SCANNED"), null, List.of(), STAY);
         RuleDocument timerNoSeconds = rule("2", 1, trigger("TIMER_ELAPSED"), null, List.of(), STAY);
-        RuleDocument secondsOnScan = rule("3", 2, new TriggerDocument("SCAN", 5L, 10), null, List.of(), STAY);
-        RuleDocument cardOnEnter = rule("4", 3, new TriggerDocument("SCENE_ENTERED", 5L, null), null, List.of(), STAY);
+        RuleDocument secondsOnScan = rule("3", 2, new TriggerDocument("SCAN", new CardDocument("COLOURED_CARD", "RED"), 10), null, List.of(), STAY);
+        RuleDocument cardOnEnter = rule("4", 3, new TriggerDocument("SCENE_ENTERED", new CardDocument("COLOURED_CARD", "RED"), null), null, List.of(), STAY);
         RuleDocument sessionOnSecondScene = rule("5", 0, trigger("SESSION_STARTED"), null, List.of(), STAY);
         ExperienceDocument document = document(List.of(
                 scene("1", true, List.of(), List.of(unknown, timerNoSeconds, secondsOnScan, cardOnEnter)),
@@ -382,7 +402,7 @@ class ExperienceDocumentValidatorTest {
                 .anyMatch(e -> e.contains("rule '1' trigger 'TAG_SCANNED' is not valid"))
                 .anyMatch(e -> e.contains("rule '2'") && e.contains("needs seconds > 0"))
                 .anyMatch(e -> e.contains("rule '3'") && e.contains("can't have seconds"))
-                .anyMatch(e -> e.contains("rule '4'") && e.contains("can't have a scan object type"))
+                .anyMatch(e -> e.contains("rule '4'") && e.contains("can't have a card (only SCAN)"))
                 .anyMatch(e -> e.contains("rule '5'") && e.contains("only allowed on the start scene"));
     }
 
@@ -478,7 +498,7 @@ class ExperienceDocumentValidatorTest {
     @Test
     void randomDestination_isValidWithTwoOrMoreScenes() {
         // MIET's dice: the sixth face lets the Box pick one of the key scenes.
-        RuleDocument dice = rule("1", 0, scan(5L), null, List.of(), random(List.of("2", "3")));
+        RuleDocument dice = rule("1", 0, scan(new CardDocument("COLOURED_CARD", "RED")), null, List.of(), random(List.of("2", "3")));
         ExperienceDocument document = document(List.of(
                 scene("1", true, List.of(), List.of(dice)),
                 scene("2", false, List.of(), List.of()),
@@ -516,7 +536,7 @@ class ExperienceDocumentValidatorTest {
     @Test
     void scanRuleAfterCatchAll_isRejected() {
         // Listed in the "wrong" order on purpose: position, not list order, decides.
-        RuleDocument scanAfter = rule("1", 1, scan(5L), null, List.of(), STAY);
+        RuleDocument scanAfter = rule("1", 1, scan(new CardDocument("COLOURED_CARD", "RED")), null, List.of(), STAY);
         RuleDocument catchAll = rule("2", 0, trigger("SCAN_OTHER"), null, List.of(), STAY);
         ExperienceDocument document = document(List.of(scene("1", true, List.of(), List.of(scanAfter, catchAll))));
 
@@ -629,8 +649,8 @@ class ExperienceDocumentValidatorTest {
         return new TriggerDocument(type, null, null);
     }
 
-    private static TriggerDocument scan(Long scanObjectTypeId) {
-        return new TriggerDocument("SCAN", scanObjectTypeId, null);
+    private static TriggerDocument scan(CardDocument card) {
+        return new TriggerDocument("SCAN", card, null);
     }
 
     private static RuleEffect reply(String color) {

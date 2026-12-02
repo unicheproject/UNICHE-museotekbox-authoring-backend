@@ -2,10 +2,11 @@ package com.museotek.box.infrastructure.repository;
 
 import com.museotek.box.domain.block.Block;
 import com.museotek.box.domain.block.BlockType;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.media.Media;
 import com.museotek.box.domain.media.MediaKind;
 import com.museotek.box.domain.project.Project;
-import com.museotek.box.domain.scanobject.ScanObjectType;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scene.Scene;
 import com.museotek.box.support.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,7 @@ class GapQueriesTest {
 
     @Test
     void gapQueries_findMediaBlocksWithoutFiles_andScenesThatPlayAVideo() {
-        Project project = project("Quiz", card("Red"), null);
+        Project project = project("Quiz", new CardRef(CardKind.COLOURED_CARD, "RED"), null);
         Scene scene = em.getEntityManager()
                 .createQuery("select s from Scene s where s.project = :p", Scene.class)
                 .setParameter("p", project).getSingleResult();
@@ -59,15 +60,8 @@ class GapQueriesTest {
         assertThat(blockRepository.findSceneIdsWithVideo(sceneIds)).containsExactlyInAnyOrder(scene.getId(), screenScene.getId());
     }
 
-    private ScanObjectType card(String name) {
-        ScanObjectType card = new ScanObjectType();
-        card.setOrgId(orgId);
-        card.setName(name);
-        return em.persist(card);
-    }
-
     // A project with its start scene, which starts with the given card.
-    private Project project(String name, ScanObjectType startCard, Instant deletedAt) {
+    private Project project(String name, CardRef startCard, Instant deletedAt) {
         Project project = new Project();
         project.setId(UUID.randomUUID());
         project.setOrgId(orgId);
@@ -75,7 +69,7 @@ class GapQueriesTest {
         project.setDeletedAt(deletedAt);
         em.persist(project);
         Scene start = scene(project, "1", true);
-        start.setInitCardType(startCard);
+        start.setStartCard(startCard);
         return project;
     }
 

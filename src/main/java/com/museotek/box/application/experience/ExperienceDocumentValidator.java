@@ -1,11 +1,14 @@
 package com.museotek.box.application.experience;
 
 import com.museotek.box.application.experience.ExperienceDocument.BlockDocument;
+import com.museotek.box.application.experience.ExperienceDocument.CardDocument;
 import com.museotek.box.application.experience.ExperienceDocument.DestinationDocument;
 import com.museotek.box.application.experience.ExperienceDocument.RuleDocument;
 import com.museotek.box.application.experience.ExperienceDocument.SceneDocument;
 import com.museotek.box.application.experience.ExperienceDocument.TriggerDocument;
 import com.museotek.box.application.experience.ExperienceDocument.VariableDocument;
+import com.museotek.box.application.scanobject.ScanObjectRules;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.experience.VariableKind;
 import com.museotek.box.domain.media.MediaKind;
@@ -13,6 +16,7 @@ import com.museotek.box.domain.rule.RuleCondition;
 import com.museotek.box.domain.rule.RuleDestination;
 import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.rule.RuleTrigger;
+import com.museotek.box.domain.scanobject.InvalidScanObjectException;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -196,6 +200,7 @@ public class ExperienceDocumentValidator {
             if (scene.isStart()) {
                 startSceneCount++;
             }
+            validateCard(scene.startCard(), "scene '" + scene.sceneKey() + "' start card", errors);
         }
         if (startSceneCount != 1) {
             errors.add("exactly one scene must have is_start = true, found " + startSceneCount);
@@ -269,13 +274,34 @@ public class ExperienceDocumentValidator {
         if (type != RuleTrigger.TIMER_ELAPSED && trigger.seconds() != null) {
             errors.add(label + " trigger " + type + " can't have seconds (only TIMER_ELAPSED)");
         }
-        if (type != RuleTrigger.SCAN && trigger.scanObjectTypeId() != null) {
-            errors.add(label + " trigger " + type + " can't have a scan object type (only SCAN)");
+        if (type != RuleTrigger.SCAN && trigger.card() != null) {
+            errors.add(label + " trigger " + type + " can't have a card (only SCAN)");
+        }
+        if (type == RuleTrigger.SCAN) {
+            validateCard(trigger.card(), label + " card", errors);
         }
         if (type == RuleTrigger.SESSION_STARTED && !scene.isStart()) {
             errors.add(label + " trigger SESSION_STARTED is only allowed on the start scene");
         }
         return type;
+    }
+
+    // A card is a kind of card (COLOURED_CARD/RED), checked like a scan object's kind and type. None chosen yet is a
+    // gap, not an error. A draft can't be waited for: it has no type, so no scan matches it.
+    private void validateCard(CardDocument card, String label, List<String> errors) {
+        if (card == null) {
+            return;
+        }
+        try {
+            CardKind kind = ScanObjectRules.requireKind(card.kind());
+            if (kind == CardKind.DRAFT) {
+                errors.add(label + " can't be a DRAFT");
+                return;
+            }
+            ScanObjectRules.requireType(kind, card.type());
+        } catch (InvalidScanObjectException e) {
+            errors.add(label + ": " + e.getMessage());
+        }
     }
 
     private void validateConditions(List<RuleCondition> conditions, Map<String, VariableKind> declared, String label,

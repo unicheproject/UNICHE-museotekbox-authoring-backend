@@ -1,33 +1,70 @@
 package com.museotek.box.application.publish;
 
-import com.museotek.box.infrastructure.repository.ScanObjectTypeRepository;
+import com.museotek.box.domain.carddesign.CardKind;
+import com.museotek.box.domain.rule.Rule;
+import com.museotek.box.domain.scanobject.CardRef;
+import com.museotek.box.domain.scanobject.ScanObject;
+import com.museotek.box.domain.scene.Scene;
+import com.museotek.box.infrastructure.repository.RuleRepository;
+import com.museotek.box.infrastructure.repository.ScanObjectRepository;
+import com.museotek.box.infrastructure.repository.SceneRepository;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class PublishWarningsTest {
 
-    private final ScanObjectTypeRepository scanObjectTypeRepository = mock(ScanObjectTypeRepository.class);
-    private final PublishWarnings publishWarnings = new PublishWarnings(scanObjectTypeRepository);
+    private static final String NO_EXIT = "the organisation has no Exit card, so visitors can't leave a visit before it ends";
+
+    private final ScanObjectRepository scanObjectRepository = mock(ScanObjectRepository.class);
+    private final SceneRepository sceneRepository = mock(SceneRepository.class);
+    private final RuleRepository ruleRepository = mock(RuleRepository.class);
+    private final PublishWarnings publishWarnings = new PublishWarnings(scanObjectRepository, sceneRepository, ruleRepository);
 
     private final UUID orgId = UUID.randomUUID();
+    private final UUID projectId = UUID.randomUUID();
 
     @Test
-    void orgWithoutAnExitCard_isWarned() {
-        when(scanObjectTypeRepository.existsByOrgIdAndExitTrue(orgId)).thenReturn(false);
+    void orgWithoutATaggedExitCard_isWarned() {
+        when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(card(CardKind.ACTION_ROLE, "EXIT", null)));
 
-        assertThat(publishWarnings.find(orgId))
-                .containsExactly("the organisation has no Exit card, so visitors can't leave a visit before it ends");
+        assertThat(publishWarnings.find(orgId, projectId)).containsExactly(NO_EXIT);
     }
 
     @Test
-    void orgWithAnExitCard_hasNoWarnings() {
-        when(scanObjectTypeRepository.existsByOrgIdAndExitTrue(orgId)).thenReturn(true);
+    void cardsTheExperienceUses_withNoTaggedCardToMatch_areWarned_onceEach() {
+        when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(
+                card(CardKind.ACTION_ROLE, "EXIT", "04E1"), card(CardKind.COLOURED_CARD, "RED", "04A1"),
+                card(CardKind.COLOURED_CARD, "GREEN", null)));
+        Scene start = new Scene();
+        start.setId(1L);
+        start.setStartCard(new CardRef(CardKind.COLOURED_CARD, "RED"));
+        when(sceneRepository.findByProjectIdOrderByPositionAsc(projectId)).thenReturn(List.of(start));
+        when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(List.of(
+                rule(new CardRef(CardKind.COLOURED_CARD, "GREEN")), rule(new CardRef(CardKind.COLOURED_CARD, "GREEN")),
+                rule(new CardRef(CardKind.ACTION_ROLE, "EXIT")), rule(null)));
 
-        assertThat(publishWarnings.find(orgId)).isEmpty();
+        assertThat(publishWarnings.find(orgId, projectId)).containsExactly(
+                "no card with an RFID tag is COLOURED_CARD/GREEN, so nothing on a Box can trigger it yet");
+    }
+
+    private static ScanObject card(CardKind kind, String type, String rfidTag) {
+        ScanObject card = new ScanObject();
+        card.setKind(kind);
+        card.setType(type);
+        card.setRfidTag(rfidTag);
+        return card;
+    }
+
+    private static Rule rule(CardRef card) {
+        Rule rule = new Rule();
+        rule.setCard(card);
+        return rule;
     }
 }

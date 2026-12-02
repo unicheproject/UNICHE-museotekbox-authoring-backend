@@ -2,7 +2,11 @@ package com.museotek.box.domain.publish;
 
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.project.Project;
+import com.museotek.box.domain.scanobject.CardRef;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -56,8 +60,12 @@ public class PublishedExperience {
     @Column(name = "output", nullable = false, length = 15)
     private ExperienceOutput output;
 
-    @Column(name = "start_card_type_id", nullable = false)
-    private Long startCardTypeId;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "kind", column = @Column(name = "start_card_kind", nullable = false)),
+            @AttributeOverride(name = "type", column = @Column(name = "start_card_type"))
+    })
+    private CardRef startCard;
 
     // What the Box downloads: PublishedContent as JSON.
     @JdbcTypeCode(SqlTypes.JSON)
@@ -68,10 +76,6 @@ public class PublishedExperience {
     @Column(name = "media_ids", nullable = false)
     private List<String> mediaIds;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "card_type_ids", nullable = false)
-    private List<Long> cardTypeIds;
-
     @Column(name = "published_at", nullable = false)
     private Instant publishedAt;
 
@@ -79,8 +83,8 @@ public class PublishedExperience {
     @Column(name = "published_by", length = 255)
     private String publishedBy;
 
-    public PublishedExperience(Project project, int version, String name, ExperienceOutput output, Long startCardTypeId,
-                               String content, List<String> mediaIds, List<Long> cardTypeIds,
+    public PublishedExperience(Project project, int version, String name, ExperienceOutput output, CardRef startCard,
+                               String content, List<String> mediaIds,
                                Instant publishedAt, String publishedBy) {
         this.id = UUID.randomUUID();
         this.project = project;
@@ -88,10 +92,9 @@ public class PublishedExperience {
         this.docVersion = project.getDocVersion();
         this.name = name;
         this.output = output;
-        this.startCardTypeId = startCardTypeId;
+        this.startCard = startCard;
         this.content = content;
         this.mediaIds = List.copyOf(mediaIds);
-        this.cardTypeIds = List.copyOf(cardTypeIds);
         this.publishedAt = publishedAt;
         this.publishedBy = publishedBy;
     }

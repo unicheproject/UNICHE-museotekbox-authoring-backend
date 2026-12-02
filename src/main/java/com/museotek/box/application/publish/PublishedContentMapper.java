@@ -9,7 +9,6 @@ import com.museotek.box.domain.block.BlockType;
 import com.museotek.box.domain.experience.ExperienceVariable;
 import com.museotek.box.domain.rule.Rule;
 import com.museotek.box.domain.rule.RuleEffect;
-import com.museotek.box.domain.scanobject.ScanObjectType;
 import com.museotek.box.domain.scene.Scene;
 import org.springframework.stereotype.Component;
 
@@ -19,7 +18,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 
-/** Turns a saved experience into the {@link PublishedContent} a Box plays, and lists the media and card types it uses. */
+/** Turns a saved experience into the {@link PublishedContent} a Box plays, and lists the media it uses. */
 @Component
 public class PublishedContentMapper {
 
@@ -92,22 +91,6 @@ public class PublishedContentMapper {
         return ids;
     }
 
-    // Every scan object type the content points at: start cards and the cards SCAN rules wait for.
-    public List<Long> cardTypeIds(PublishedContent content) {
-        Set<Long> ids = new TreeSet<>();
-        for (PublishedContent.Scene scene : content.scenes()) {
-            if (scene.initCardTypeId() != null) {
-                ids.add(scene.initCardTypeId());
-            }
-            for (PublishedContent.Rule rule : scene.rules()) {
-                if (rule.trigger().scanObjectTypeId() != null) {
-                    ids.add(rule.trigger().scanObjectTypeId());
-                }
-            }
-        }
-        return new ArrayList<>(ids);
-    }
-
     private String blockMediaId(PublishedContent.Block block) {
         try {
             JsonNode mediaId = objectMapper.readTree(block.content()).get("mediaId");
@@ -161,7 +144,7 @@ public class PublishedContentMapper {
                 .map(PublishedContentMapper::rule)
                 .toList();
         return new PublishedContent.Scene(scene.getSceneKey(), scene.getName(), scene.getPosition(), scene.isStart(),
-                idOf(scene.getInitCardType()), blocks, rules);
+                PublishedContent.Card.of(scene.getStartCard()), blocks, rules);
     }
 
     private static PublishedContent.Block block(Block block) {
@@ -170,17 +153,11 @@ public class PublishedContentMapper {
 
     private static PublishedContent.Rule rule(Rule rule) {
         PublishedContent.Trigger trigger = new PublishedContent.Trigger(
-                rule.getTriggerType().name(), idOf(rule.getScanObjectType()), rule.getTriggerSeconds());
+                rule.getTriggerType().name(), PublishedContent.Card.of(rule.getCard()), rule.getTriggerSeconds());
         PublishedContent.Destination destination = new PublishedContent.Destination(
                 rule.getDestinationType().name(), rule.getTargetSceneKey(), rule.getTargetSceneKeys());
         return new PublishedContent.Rule(rule.getRuleKey(), rule.getPosition(), trigger, rule.getConditions(),
                 rule.getEffects(), destination);
     }
 
-    private static Long idOf(ScanObjectType type) {
-        if (type == null) {
-            return null;
-        }
-        return type.getId();
-    }
 }

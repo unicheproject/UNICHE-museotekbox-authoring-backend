@@ -1,8 +1,11 @@
 package com.museotek.box.domain.scene;
 
 import com.museotek.box.domain.project.Project;
-import com.museotek.box.domain.scanobject.ScanObjectType;
+import com.museotek.box.domain.scanobject.CardRef;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -43,7 +46,11 @@ public class Scene {
     @Column(name = "is_start", nullable = false)
     private boolean start;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "init_card_type_id")
-    private ScanObjectType initCardType;
+    // The card that starts the experience (start scene only): any card of this kind and type.
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "kind", column = @Column(name = "start_card_kind")),
+            @AttributeOverride(name = "type", column = @Column(name = "start_card_type"))
+    })
+    private CardRef startCard;
 }

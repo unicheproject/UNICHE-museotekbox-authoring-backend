@@ -1,8 +1,11 @@
 package com.museotek.box.application.experience;
 
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.rule.Rule;
 import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.rule.RuleTrigger;
+import com.museotek.box.domain.scanobject.ActionRole;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scene.Scene;
 import com.museotek.box.infrastructure.repository.BlockRepository;
 import com.museotek.box.infrastructure.repository.RuleRepository;
@@ -26,8 +29,9 @@ import java.util.stream.Collectors;
  * an experience it can't play.
  * <ul>
  *   <li>never saved;</li>
- *   <li>the start card is the Exit card or a universal card, or a rule waits for the Exit card;</li>
- *   <li>the start scene has no start card (its init card type);</li>
+ *   <li>the start card is an ACTION_ROLE card (EXIT, RIGHT...), which behaves the same in every experience, or a
+ *       rule waits for the EXIT card, which always ends the visit;</li>
+ *   <li>the start scene has no start card;</li>
  *   <li>a media block with no file chosen;</li>
  *   <li>a SCAN rule with no card chosen;</li>
  *   <li>a VIDEO_ENDED rule in a scene that plays no video;</li>
@@ -36,6 +40,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class ExperienceGaps {
+
+    private static final CardRef EXIT = new CardRef(CardKind.ACTION_ROLE, ActionRole.EXIT.name());
 
     private final SceneRepository sceneRepository;
     private final BlockRepository blockRepository;
@@ -55,14 +61,12 @@ public class ExperienceGaps {
 
         List<String> gaps = new ArrayList<>();
         for (Scene scene : scenes) {
-            if (scene.isStart() && scene.getInitCardType() == null) {
+            if (scene.isStart() && scene.getStartCard() == null) {
                 gaps.add(label(scene) + " is the start scene but has no start card");
             }
-            if (scene.isStart() && scene.getInitCardType() != null && scene.getInitCardType().isExit()) {
-                gaps.add(label(scene) + " starts with the Exit card, which only ends visits");
-            }
-            if (scene.isStart() && scene.getInitCardType() != null && scene.getInitCardType().isUniversal()) {
-                gaps.add(label(scene) + " starts with a universal card, which works in every experience");
+            if (scene.isStart() && scene.getStartCard() != null && scene.getStartCard().getKind() == CardKind.ACTION_ROLE) {
+                gaps.add(label(scene) + " starts with the " + scene.getStartCard().getType()
+                        + " card, an action role that behaves the same in every experience");
             }
         }
 
@@ -76,10 +80,10 @@ public class ExperienceGaps {
         for (Rule rule : ruleRepository.findBySceneIdInOrderByPositionAsc(sceneIds)) {
             Long sceneId = rule.getScene().getId();
             String ruleLabel = "rule '" + rule.getRuleKey() + "' in " + label(sceneById.get(sceneId));
-            if (rule.getTriggerType() == RuleTrigger.SCAN && rule.getScanObjectType() == null) {
+            if (rule.getTriggerType() == RuleTrigger.SCAN && rule.getCard() == null) {
                 gaps.add(ruleLabel + " waits for a card, but no card is chosen");
             }
-            if (rule.getScanObjectType() != null && rule.getScanObjectType().isExit()) {
+            if (EXIT.equals(rule.getCard())) {
                 gaps.add(ruleLabel + " waits for the Exit card, which always ends the visit instead");
             }
             if (rule.getTriggerType() == RuleTrigger.VIDEO_ENDED && !scenesWithVideo.contains(sceneId)) {

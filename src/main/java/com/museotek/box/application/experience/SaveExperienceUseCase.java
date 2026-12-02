@@ -1,13 +1,15 @@
 package com.museotek.box.application.experience;
 
 import com.museotek.box.application.experience.ExperienceDocument.BlockDocument;
+import com.museotek.box.application.experience.ExperienceDocument.CardDocument;
 import com.museotek.box.application.experience.ExperienceDocument.RuleDocument;
 import com.museotek.box.application.experience.ExperienceDocument.SceneDocument;
 import com.museotek.box.application.experience.ExperienceDocument.VariableDocument;
 import com.museotek.box.application.projectaccess.ProjectAccessGuard;
-import com.museotek.box.application.scanobject.ScanObjectSupport;
+import com.museotek.box.application.scanobject.ScanObjectRules;
 import com.museotek.box.domain.block.Block;
 import com.museotek.box.domain.block.BlockType;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceFlow;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.experience.ExperienceValidationException;
@@ -20,7 +22,7 @@ import com.museotek.box.domain.project.Project;
 import com.museotek.box.domain.rule.Rule;
 import com.museotek.box.domain.rule.RuleDestination;
 import com.museotek.box.domain.rule.RuleTrigger;
-import com.museotek.box.domain.scanobject.ScanObjectType;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scene.Scene;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
 import com.museotek.box.infrastructure.repository.BlockRepository;
@@ -61,7 +63,6 @@ public class SaveExperienceUseCase {
     private final ExperienceFlowRepository experienceFlowRepository;
     private final ExperienceVariableRepository experienceVariableRepository;
     private final MediaRepository mediaRepository;
-    private final ScanObjectSupport scanObjectSupport;
     private final ExperienceDocumentValidator validator;
 
     public SaveExperienceUseCase(
@@ -73,7 +74,6 @@ public class SaveExperienceUseCase {
             ExperienceFlowRepository experienceFlowRepository,
             ExperienceVariableRepository experienceVariableRepository,
             MediaRepository mediaRepository,
-            ScanObjectSupport scanObjectSupport,
             ExperienceDocumentValidator validator
     ) {
         this.projectAccessGuard = projectAccessGuard;
@@ -84,7 +84,6 @@ public class SaveExperienceUseCase {
         this.experienceFlowRepository = experienceFlowRepository;
         this.experienceVariableRepository = experienceVariableRepository;
         this.mediaRepository = mediaRepository;
-        this.scanObjectSupport = scanObjectSupport;
         this.validator = validator;
     }
 
@@ -132,7 +131,7 @@ public class SaveExperienceUseCase {
 
         List<Scene> savedScenes = new ArrayList<>();
         for (SceneDocument sceneDoc : document.scenes()) {
-            Scene scene = upsertScene(sceneDoc, sceneByKey.get(sceneDoc.sceneKey()), project, orgId);
+            Scene scene = upsertScene(sceneDoc, sceneByKey.get(sceneDoc.sceneKey()), project);
             sceneByKey.put(sceneDoc.sceneKey(), scene);
             savedScenes.add(scene);
         }
@@ -145,7 +144,7 @@ public class SaveExperienceUseCase {
                 savedBlocks.add(upsertBlock(blockDoc, blockByKey.get(blockDoc.blockKey()), scene));
             }
             for (RuleDocument ruleDoc : sceneDoc.rules()) {
-                savedRules.add(upsertRule(ruleDoc, ruleByKey.get(ruleDoc.ruleKey()), scene, orgId));
+                savedRules.add(upsertRule(ruleDoc, ruleByKey.get(ruleDoc.ruleKey()), scene));
             }
         }
 
@@ -219,7 +218,7 @@ public class SaveExperienceUseCase {
         sceneRepository.deleteAll(scenesToDelete);
     }
 
-    private Scene upsertScene(SceneDocument sceneDoc, Scene existing, Project project, UUID orgId) {
+    private Scene upsertScene(SceneDocument sceneDoc, Scene existing, Project project) {
         Scene scene = existing;
         if (scene == null) {
             scene = new Scene();
@@ -229,8 +228,7 @@ public class SaveExperienceUseCase {
         scene.setName(sceneDoc.name());
         scene.setPosition(sceneDoc.position());
         scene.setStart(sceneDoc.isStart());
-        ScanObjectType initCardType = scanObjectSupport.resolveType(orgId, sceneDoc.initCardTypeId());
-        scene.setInitCardType(initCardType);
+        scene.setStartCard(cardRef(sceneDoc.startCard()));
         return sceneRepository.save(scene);
     }
 
@@ -247,7 +245,7 @@ public class SaveExperienceUseCase {
         return blockRepository.save(block);
     }
 
-    private Rule upsertRule(RuleDocument ruleDoc, Rule existing, Scene scene, UUID orgId) {
+    private Rule upsertRule(RuleDocument ruleDoc, Rule existing, Scene scene) {
         Rule rule = existing;
         if (rule == null) {
             rule = new Rule();
@@ -256,8 +254,7 @@ public class SaveExperienceUseCase {
         rule.setScene(scene);
         rule.setPosition(ruleDoc.position());
         rule.setTriggerType(RuleTrigger.valueOf(ruleDoc.trigger().type()));
-        ScanObjectType scanObjectType = scanObjectSupport.resolveType(orgId, ruleDoc.trigger().scanObjectTypeId());
-        rule.setScanObjectType(scanObjectType);
+        rule.setCard(cardRef(ruleDoc.trigger().card()));
         rule.setTriggerSeconds(ruleDoc.trigger().seconds());
         rule.setConditions(new ArrayList<>(ruleDoc.conditions()));
         rule.setEffects(new ArrayList<>(ruleDoc.effects()));
@@ -368,5 +365,14 @@ public class SaveExperienceUseCase {
 
     private <T> List<T> sortByPosition(List<T> items, java.util.function.Function<T, Integer> position) {
         return items.stream().sorted(Comparator.comparing(position)).toList();
+    }
+
+    // Already checked by the validator; stored the way ScanObjectRules writes it (RED, not " red").
+    private static CardRef cardRef(CardDocument card) {
+        if (card == null) {
+            return null;
+        }
+        CardKind kind = ScanObjectRules.requireKind(card.kind());
+        return new CardRef(kind, ScanObjectRules.requireType(kind, card.type()));
     }
 }

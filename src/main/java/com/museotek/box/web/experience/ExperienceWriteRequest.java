@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.museotek.box.application.experience.ExperienceDocument;
 import com.museotek.box.domain.rule.RuleCondition;
 import com.museotek.box.domain.rule.RuleEffect;
+import com.museotek.box.domain.scanobject.CardRef;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -50,7 +51,7 @@ public record ExperienceWriteRequest(
             @NotBlank String name,
             @NotNull Integer position,
             boolean isStart,
-            Long initCardTypeId,
+            CardRequest startCard,
             @NotNull @Valid List<BlockRequest> blocks,
             @NotNull @Valid List<RuleRequest> rules
     ) {
@@ -62,7 +63,7 @@ public record ExperienceWriteRequest(
                     .map(RuleRequest::toDocument)
                     .toList();
             return new ExperienceDocument.SceneDocument(
-                    sceneKey, name, position, isStart, initCardTypeId, blockDocuments, ruleDocuments);
+                    sceneKey, name, position, isStart, CardRequest.toDocument(startCard), blockDocuments, ruleDocuments);
         }
     }
 
@@ -99,9 +100,20 @@ public record ExperienceWriteRequest(
         }
     }
 
-    public record TriggerRequest(@NotBlank String type, Long scanObjectTypeId, Integer seconds) {
+    public record TriggerRequest(@NotBlank String type, CardRequest card, Integer seconds) {
         ExperienceDocument.TriggerDocument toDocument() {
-            return new ExperienceDocument.TriggerDocument(type, scanObjectTypeId, seconds);
+            return new ExperienceDocument.TriggerDocument(type, CardRequest.toDocument(card), seconds);
+        }
+    }
+
+    // A kind of card, e.g. {"kind": "COLOURED_CARD", "type": "RED"}: any card that matches.
+    public record CardRequest(String kind, String type) {
+        static ExperienceDocument.CardDocument toDocument(CardRequest card) {
+            return card == null ? null : new ExperienceDocument.CardDocument(card.kind(), card.type());
+        }
+
+        static CardRequest from(CardRef card) {
+            return card == null ? null : new CardRequest(card.getKind().name(), card.getType());
         }
     }
 

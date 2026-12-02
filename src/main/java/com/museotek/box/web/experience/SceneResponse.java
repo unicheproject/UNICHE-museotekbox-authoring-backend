@@ -1,7 +1,6 @@
 package com.museotek.box.web.experience;
 
 import com.museotek.box.application.experience.ExperienceView;
-import com.museotek.box.domain.scanobject.ScanObjectType;
 import com.museotek.box.domain.scene.Scene;
 
 import java.util.List;
@@ -11,21 +10,13 @@ public record SceneResponse(
         String name,
         Integer position,
         boolean isStart,
-        Long initCardTypeId,
+        ExperienceWriteRequest.CardRequest startCard,
         List<BlockResponse> blocks,
         List<RuleResponse> rules
 ) {
 
     public static SceneResponse from(ExperienceView.SceneView sceneView) {
         Scene scene = sceneView.scene();
-
-        ScanObjectType initCardType = scene.getInitCardType();
-        Long initCardTypeId;
-        if (initCardType != null) {
-            initCardTypeId = initCardType.getId();
-        } else {
-            initCardTypeId = null;
-        }
 
         List<BlockResponse> blocks = sceneView.blocks().stream()
                 .map(BlockResponse::from)
@@ -35,6 +26,6 @@ public record SceneResponse(
                 .toList();
 
         return new SceneResponse(scene.getSceneKey(), scene.getName(), scene.getPosition(), scene.isStart(),
-                initCardTypeId, blocks, rules);
+                ExperienceWriteRequest.CardRequest.from(scene.getStartCard()), blocks, rules);
     }
 }

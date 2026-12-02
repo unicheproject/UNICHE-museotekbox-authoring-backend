@@ -4,17 +4,13 @@ import com.museotek.box.domain.box.Box;
 import com.museotek.box.domain.box.BoxNotFoundException;
 import com.museotek.box.domain.box.BoxStatus;
 import com.museotek.box.domain.experience.ExperienceOutput;
-import com.museotek.box.domain.scanobject.ScanObjectType;
 import com.museotek.box.infrastructure.repository.BoxRepository;
 import com.museotek.box.infrastructure.repository.PublishedExperienceRepository;
-import com.museotek.box.infrastructure.repository.ScanObjectTypeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * What a display shows while idle: the organisation, its Box and the experiences a visitor can start there, each
@@ -23,7 +19,7 @@ import java.util.stream.Collectors;
 @Service
 public class GetDisplayIdleQuery {
 
-    public record StartCard(Long typeId, String name) {
+    public record StartCard(String kind, String type) {
     }
 
     public record IdleExperience(UUID projectId, String name, ExperienceOutput output, StartCard startCard) {
@@ -40,14 +36,10 @@ public class GetDisplayIdleQuery {
 
     private final BoxRepository boxRepository;
     private final PublishedExperienceRepository publishedExperienceRepository;
-    private final ScanObjectTypeRepository scanObjectTypeRepository;
 
-    public GetDisplayIdleQuery(BoxRepository boxRepository,
-                               PublishedExperienceRepository publishedExperienceRepository,
-                               ScanObjectTypeRepository scanObjectTypeRepository) {
+    public GetDisplayIdleQuery(BoxRepository boxRepository, PublishedExperienceRepository publishedExperienceRepository) {
         this.boxRepository = boxRepository;
         this.publishedExperienceRepository = publishedExperienceRepository;
-        this.scanObjectTypeRepository = scanObjectTypeRepository;
     }
 
     @Transactional(readOnly = true)
@@ -55,11 +47,9 @@ public class GetDisplayIdleQuery {
         // The token was just checked against this Box, so it only fails in a race with deleting the Box.
         Box box = boxRepository.findById(display.boxId())
                 .orElseThrow(() -> new BoxNotFoundException("No box " + display.boxId()));
-        Map<Long, String> cardNames = scanObjectTypeRepository.findByOrgId(box.getOrgId()).stream()
-                .collect(Collectors.toMap(ScanObjectType::getId, ScanObjectType::getName));
         List<IdleExperience> experiences = publishedExperienceRepository.findLatestCopiesOnBox(box.getId()).stream()
                 .map(copy -> new IdleExperience(copy.getProject().getId(), copy.getName(), copy.getOutput(),
-                        new StartCard(copy.getStartCardTypeId(), cardNames.get(copy.getStartCardTypeId()))))
+                        new StartCard(copy.getStartCard().getKind().name(), copy.getStartCard().getType())))
                 .toList();
         return new DisplayIdleView(display.orgName(), box.getId(), box.getName(), box.getStatus(), experiences);
     }

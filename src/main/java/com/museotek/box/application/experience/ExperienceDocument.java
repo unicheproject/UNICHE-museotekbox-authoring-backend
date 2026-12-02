@@ -29,7 +29,7 @@ public record ExperienceDocument(
             String name,
             Integer position,
             boolean isStart,
-            Long initCardTypeId,
+            CardDocument startCard,
             List<BlockDocument> blocks,
             List<RuleDocument> rules
     ) {
@@ -50,8 +50,12 @@ public record ExperienceDocument(
     ) {
     }
 
-    // scanObjectTypeId only for SCAN, seconds only for TIMER_ELAPSED.
-    public record TriggerDocument(String type, Long scanObjectTypeId, Integer seconds) {
+    // card only for SCAN, seconds only for TIMER_ELAPSED.
+    public record TriggerDocument(String type, CardDocument card, Integer seconds) {
+    }
+
+    // A kind of card (COLOURED_CARD/RED), not one card: checked like a scan object's kind and type.
+    public record CardDocument(String kind, String type) {
     }
 
     // targetSceneKey only for GO_TO, targetSceneKeys only for GO_TO_RANDOM.

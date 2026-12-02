@@ -3,8 +3,6 @@ package com.museotek.box.application.scanobjecttype;
 import com.museotek.box.domain.scanobject.ExitCardTypeTakenException;
 import com.museotek.box.domain.scanobject.InvalidScanObjectTypeException;
 import com.museotek.box.domain.scanobject.ScanObjectType;
-import com.museotek.box.domain.scanobject.ScanObjectTypeInUseException;
-import com.museotek.box.infrastructure.repository.PublishedExperienceRepository;
 import com.museotek.box.infrastructure.repository.ScanObjectTypeRepository;
 import org.junit.jupiter.api.Test;
 
@@ -19,8 +17,7 @@ import static org.mockito.Mockito.when;
 class SpecialCardTypesTest {
 
     private final ScanObjectTypeRepository scanObjectTypeRepository = mock(ScanObjectTypeRepository.class);
-    private final PublishedExperienceRepository publishedExperienceRepository = mock(PublishedExperienceRepository.class);
-    private final SpecialCardTypes specialCardTypes = new SpecialCardTypes(scanObjectTypeRepository, publishedExperienceRepository);
+    private final SpecialCardTypes specialCardTypes = new SpecialCardTypes(scanObjectTypeRepository);
 
     private final UUID orgId = UUID.randomUUID();
 
@@ -28,7 +25,7 @@ class SpecialCardTypesTest {
     void plainType_passesWithoutLookingAnythingUp() {
         assertThatCode(() -> specialCardTypes.check(type(1L, false, false), false, false)).doesNotThrowAnyException();
 
-        verifyNoInteractions(scanObjectTypeRepository, publishedExperienceRepository);
+        verifyNoInteractions(scanObjectTypeRepository);
     }
 
     @Test
@@ -46,27 +43,11 @@ class SpecialCardTypesTest {
     }
 
     @Test
-    void becomingExit_whileAPublishedCopyUsesIt_isRefused() {
-        when(publishedExperienceRepository.latestCopyUsesCardType(1L)).thenReturn(true);
-
-        assertThatThrownBy(() -> specialCardTypes.check(type(1L, false, true), false, false))
-                .isInstanceOf(ScanObjectTypeInUseException.class);
-    }
-
-    @Test
-    void becomingUniversal_whileItStartsAPublishedCopy_isRefused() {
-        when(publishedExperienceRepository.latestCopyStartsWith(1L)).thenReturn(true);
-
-        assertThatThrownBy(() -> specialCardTypes.check(type(1L, true, false), false, false))
-                .isInstanceOf(ScanObjectTypeInUseException.class);
-    }
-
-    @Test
     void flagsThatDidNotChange_areNotCheckedAgain() {
         assertThatCode(() -> specialCardTypes.check(type(1L, false, true), false, true)).doesNotThrowAnyException();
         assertThatCode(() -> specialCardTypes.check(type(1L, true, false), true, false)).doesNotThrowAnyException();
 
-        verifyNoInteractions(scanObjectTypeRepository, publishedExperienceRepository);
+        verifyNoInteractions(scanObjectTypeRepository);
     }
 
     private ScanObjectType type(Long id, boolean universal, boolean exit) {

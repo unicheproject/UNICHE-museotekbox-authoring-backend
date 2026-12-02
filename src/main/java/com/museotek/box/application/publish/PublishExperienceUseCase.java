@@ -11,6 +11,8 @@ import com.museotek.box.domain.box.ExperienceNotReadyException;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.project.Project;
 import com.museotek.box.domain.publish.PublishedExperience;
+import com.museotek.box.domain.scanobject.CardRef;
+import com.museotek.box.domain.scene.Scene;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
 import com.museotek.box.infrastructure.repository.BoxRepository;
 import com.museotek.box.infrastructure.repository.ProjectRepository;
@@ -87,7 +89,7 @@ public class PublishExperienceUseCase {
         Project project = projectRepository.findByIdForUpdate(projectId).orElseThrow();
         Optional<PublishedExperience> latest = publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId);
         if (latest.isPresent() && latest.get().getDocVersion() == project.getDocVersion()) {
-            return PublishStatus.of(latest.get(), project, publishWarnings.find(orgId));
+            return PublishStatus.of(latest.get(), project, publishWarnings.find(orgId, projectId));
         }
 
         List<String> gaps = experienceGaps.find(projectId);
@@ -98,22 +100,23 @@ public class PublishExperienceUseCase {
         ExperienceView view = getExperienceQuery.execute(projectId);
         PublishedContent content = contentMapper.toContent(view);
         // No gaps means there is a start scene with a start card.
-        Long startCardTypeId = content.scenes().stream()
-                .filter(PublishedContent.Scene::isStart)
+        CardRef startCard = view.scenes().stream()
+                .map(ExperienceView.SceneView::scene)
+                .filter(Scene::isStart)
                 .findFirst().orElseThrow()
-                .initCardTypeId();
-        boxStartCards.requireFreeOnAssignedBoxes(projectId, startCardTypeId);
+                .getStartCard();
+        boxStartCards.requireFreeOnAssignedBoxes(projectId, startCard);
 
         int version = latest.map(copy -> copy.getVersion() + 1).orElse(1);
         PublishedExperience copy = new PublishedExperience(project, version, catalogueProject.name(),
-                ExperienceOutput.valueOf(content.output()), startCardTypeId, contentMapper.toJson(content),
-                contentMapper.mediaIds(content), contentMapper.cardTypeIds(content),
+                ExperienceOutput.valueOf(content.output()), startCard, contentMapper.toJson(content),
+                contentMapper.mediaIds(content),
                 Instant.now(clock), CurrentPrincipal.subject().orElse(null));
         publishedExperienceRepository.save(copy);
         List<Long> boxIds = boxRepository.findIdsByAssignedProject(projectId);
         if (!boxIds.isEmpty()) {
             events.publishEvent(new BoxesNeedSyncEvent(boxIds));
         }
-        return PublishStatus.of(copy, project, publishWarnings.find(orgId));
+        return PublishStatus.of(copy, project, publishWarnings.find(orgId, projectId));
     }
 }

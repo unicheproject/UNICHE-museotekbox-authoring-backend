@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.museotek.box.application.experience.ExperienceView;
 import com.museotek.box.domain.block.Block;
 import com.museotek.box.domain.block.BlockType;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceFlow;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.experience.ExperienceVariable;
@@ -14,7 +15,7 @@ import com.museotek.box.domain.rule.RuleCondition;
 import com.museotek.box.domain.rule.RuleDestination;
 import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.rule.RuleTrigger;
-import com.museotek.box.domain.scanobject.ScanObjectType;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scene.Scene;
 import org.junit.jupiter.api.Test;
 
@@ -42,11 +43,11 @@ class PublishedContentMapperTest {
         PublishedContent.Scene start = content.scenes().get(0);
         assertThat(start.sceneKey()).isEqualTo("1");
         assertThat(start.isStart()).isTrue();
-        assertThat(start.initCardTypeId()).isEqualTo(7L);
+        assertThat(start.startCard()).isEqualTo(new PublishedContent.Card("COLOURED_CARD", "RED"));
         assertThat(start.blocks()).extracting(PublishedContent.Block::type).containsExactly("VIDEO");
 
         PublishedContent.Rule rule = start.rules().get(0);
-        assertThat(rule.trigger()).isEqualTo(new PublishedContent.Trigger("SCAN", 8L, null));
+        assertThat(rule.trigger()).isEqualTo(new PublishedContent.Trigger("SCAN", new PublishedContent.Card("ACTION_ROLE", "RIGHT"), null));
         assertThat(rule.conditions()).containsExactly(new RuleCondition("VAR_CMP", "correct", "GTE", "2"));
         assertThat(rule.destination()).isEqualTo(new PublishedContent.Destination("GO_TO", "2", null));
     }
@@ -55,7 +56,9 @@ class PublishedContentMapperTest {
     void json_embedsBlockContentAsJson_andLeavesTheWizardFlowOut() throws Exception {
         JsonNode json = objectMapper.readTree(mapper.toJson(mapper.toContent(quiz())));
 
-        assertThat(json.get("contentSchemaVersion").asInt()).isEqualTo(1);
+        assertThat(json.get("contentSchemaVersion").asInt()).isEqualTo(2);
+        assertThat(json.at("/scenes/0/startCard/type").asText()).isEqualTo("RED");
+        assertThat(json.at("/scenes/0/rules/0/trigger/card/kind").asText()).isEqualTo("ACTION_ROLE");
         assertThat(json.at("/scenes/0/blocks/0/content/mediaId").asText()).isEqualTo(video.toString());
         assertThat(json.has("flow")).isFalse();
         assertThat(json.has("nextSceneSeq")).isFalse();
@@ -89,14 +92,7 @@ class PublishedContentMapperTest {
                 video.toString());
     }
 
-    @Test
-    void cardTypeIds_listStartCardsAndScanRuleCards() {
-        PublishedContent content = mapper.toContent(quiz());
-
-        assertThat(mapper.cardTypeIds(content)).containsExactly(7L, 8L);
-    }
-
-    // Start scene: a video, started by card 7; a SCAN rule for card 8 that plays a sound. Second scene: text only.
+    // Start scene: a video, started by a red card; a SCAN rule for the RIGHT card that plays a sound. Second scene: text only.
     private ExperienceView quiz() {
         ExperienceFlow flow = new ExperienceFlow();
         flow.setOutput(ExperienceOutput.DISPLAY);
@@ -105,13 +101,13 @@ class PublishedContentMapperTest {
         correct.setKind(VariableKind.NUMBER);
         correct.setInitialValue("0");
 
-        Scene start = scene("1", true, card(7L));
+        Scene start = scene("1", true, new CardRef(CardKind.COLOURED_CARD, "RED"));
         Block videoBlock = block("b1", BlockType.VIDEO, "{\"mediaId\":\"" + video + "\"}");
         Rule scan = new Rule();
         scan.setRuleKey("r1");
         scan.setPosition(0);
         scan.setTriggerType(RuleTrigger.SCAN);
-        scan.setScanObjectType(card(8L));
+        scan.setCard(new CardRef(CardKind.ACTION_ROLE, "RIGHT"));
         scan.setConditions(List.of(new RuleCondition("VAR_CMP", "correct", "GTE", "2")));
         scan.setEffects(List.of(
                 new RuleEffect("BOX_AUDIO", null, null, null, null, null, null, null, null, sound.toString()),
@@ -127,13 +123,13 @@ class PublishedContentMapperTest {
                 new ExperienceView.SceneView(second, List.of(text), List.of())));
     }
 
-    private static Scene scene(String key, boolean start, ScanObjectType startCard) {
+    private static Scene scene(String key, boolean start, CardRef startCard) {
         Scene scene = new Scene();
         scene.setSceneKey(key);
         scene.setName("Scene " + key);
         scene.setPosition(Integer.parseInt(key));
         scene.setStart(start);
-        scene.setInitCardType(startCard);
+        scene.setStartCard(startCard);
         return scene;
     }
 
@@ -146,9 +142,4 @@ class PublishedContentMapperTest {
         return block;
     }
 
-    private static ScanObjectType card(Long id) {
-        ScanObjectType card = new ScanObjectType();
-        card.setId(id);
-        return card;
-    }
 }

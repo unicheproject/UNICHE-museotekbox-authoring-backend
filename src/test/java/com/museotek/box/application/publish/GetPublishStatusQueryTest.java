@@ -1,10 +1,12 @@
 package com.museotek.box.application.publish;
 
 import com.museotek.box.application.projectaccess.ProjectAccessGuard;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.project.Project;
 import com.museotek.box.domain.publish.ExperienceNotPublishedException;
 import com.museotek.box.domain.publish.PublishedExperience;
+import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.infrastructure.catalogue.CatalogueForbiddenException;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
 import com.museotek.box.infrastructure.repository.ProjectRepository;
@@ -67,7 +69,7 @@ class GetPublishStatusQueryTest {
         when(publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId))
                 .thenReturn(Optional.of(copyOf(project(4), 2)));
         when(projectRepository.findById(projectId)).thenReturn(Optional.of(project(4)));
-        when(publishWarnings.find(orgId)).thenReturn(List.of("no Exit card"));
+        when(publishWarnings.find(orgId, projectId)).thenReturn(List.of("no Exit card"));
 
         assertThat(query.execute(projectId).warnings()).containsExactly("no Exit card");
     }
@@ -96,7 +98,7 @@ class GetPublishStatusQueryTest {
     }
 
     private static PublishedExperience copyOf(Project draft, int version) {
-        return new PublishedExperience(draft, version, "Wing", ExperienceOutput.DISPLAY, 7L, "{}", List.of(), List.of(7L),
+        return new PublishedExperience(draft, version, "Wing", ExperienceOutput.DISPLAY, new CardRef(CardKind.COLOURED_CARD, "RED"), "{}", List.of(),
                 PUBLISHED, "someone");
     }
 }
