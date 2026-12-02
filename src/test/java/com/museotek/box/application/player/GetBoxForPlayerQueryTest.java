@@ -120,13 +120,22 @@ class GetBoxForPlayerQueryTest {
     }
 
     @Test
-    void cardsWithoutATagOrAType_areLeftOut() {
-        ScanObjectType red = cardType(7L);
+    void cardsWithoutATagOrACardType_areLeftOut_withTheirKindAndType() {
+        ScanObjectType answerA = cardType(7L);
         when(boxRepository.findById(1L)).thenReturn(Optional.of(box()));
         when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(
-                card("04A1", red), card(null, red), card("04B2", null)));
+                card("04A1", answerA), card(null, answerA), card("04B2", null)));
 
-        assertThat(query.execute(1L).scanObjects()).containsExactly(new PlayerScanObject("04A1", 7L));
+        assertThat(query.execute(1L).scanObjects()).containsExactly(new PlayerScanObject("04A1", 7L, "COLOURED_CARD", "RED"));
+    }
+
+    @Test
+    void anActionRole_isSentWithoutACardType_butNotWithoutATag() {
+        when(boxRepository.findById(1L)).thenReturn(Optional.of(box()));
+        when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(
+                actionRole("04E1", "EXIT"), actionRole(null, "RIGHT")));
+
+        assertThat(query.execute(1L).scanObjects()).containsExactly(new PlayerScanObject("04E1", null, "ACTION_ROLE", "EXIT"));
     }
 
     private Box box() {
@@ -159,9 +168,18 @@ class GetBoxForPlayerQueryTest {
         return type;
     }
 
+    private static ScanObject actionRole(String rfidTag, String type) {
+        ScanObject card = new ScanObject();
+        card.setKind(CardKind.ACTION_ROLE);
+        card.setType(type);
+        card.setRfidTag(rfidTag);
+        return card;
+    }
+
     private static ScanObject card(String rfidTag, ScanObjectType type) {
         ScanObject card = new ScanObject();
         card.setKind(CardKind.COLOURED_CARD);
+        card.setType("RED");
         card.setRfidTag(rfidTag);
         card.setScanObjectType(type);
         return card;

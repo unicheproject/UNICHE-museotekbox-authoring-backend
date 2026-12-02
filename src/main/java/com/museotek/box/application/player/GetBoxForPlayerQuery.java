@@ -3,6 +3,7 @@ package com.museotek.box.application.player;
 import com.museotek.box.application.publish.PublishedContentMapper;
 import com.museotek.box.domain.box.Box;
 import com.museotek.box.domain.box.BoxNotFoundException;
+import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.media.Media;
 import com.museotek.box.domain.publish.PublishedExperience;
 import com.museotek.box.domain.scanobject.ScanObject;
@@ -59,10 +60,13 @@ public class GetBoxForPlayerQuery {
         Box box = boxRepository.findById(boxId).orElseThrow(() -> new BoxNotFoundException("No box " + boxId));
 
         List<PlayerExperienceCopy> experiences = experiences(publishedExperienceRepository.findLatestCopiesOnBox(boxId));
-        // A card without a tag can't be scanned, and one without a type means nothing to a rule.
+        // A card without a tag can't be scanned. Rules still find cards by card type, so one without a card type means
+        // nothing to them, except an action role, which its type alone gives a meaning (EXIT ends the visit).
         List<PlayerScanObject> scanObjects = scanObjectRepository.findByOrgId(box.getOrgId()).stream()
                 .filter(GetBoxForPlayerQuery::isPlayable)
-                .map(card -> new PlayerScanObject(card.getRfidTag(), card.getScanObjectType().getId()))
+                .map(card -> new PlayerScanObject(card.getRfidTag(),
+                        card.getScanObjectType() != null ? card.getScanObjectType().getId() : null,
+                        card.getKind().name(), card.getType()))
                 .toList();
         List<PlayerBoxView.CardType> cardTypes = scanObjectTypeRepository.findByOrgId(box.getOrgId()).stream()
                 .map(type -> new PlayerBoxView.CardType(type.getId(), type.getName(), type.isUniversal(), type.isExit()))
@@ -106,6 +110,7 @@ public class GetBoxForPlayerQuery {
     }
 
     private static boolean isPlayable(ScanObject card) {
-        return card.getRfidTag() != null && card.getScanObjectType() != null;
+        return card.getRfidTag() != null
+                && (card.getScanObjectType() != null || card.getKind() == CardKind.ACTION_ROLE);
     }
 }
