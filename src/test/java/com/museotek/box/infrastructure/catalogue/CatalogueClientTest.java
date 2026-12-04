@@ -233,6 +233,27 @@ class CatalogueClientTest {
     }
 
     @Test
+    void listOrganisations_success_sendsBearerAndReturnsDeserialisedList() throws Exception {
+        UUID orgA = UUID.randomUUID();
+        UUID orgB = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<String> authorization = new java.util.concurrent.atomic.AtomicReference<>();
+        server.createContext("/api/v1/organisations", exchange -> {
+            authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            respondJson(exchange, 200, java.util.List.of(
+                    Map.of("id", orgA.toString(), "name", "Benaki Museum", "slug", "benaki", "status", "ACTIVE"),
+                    Map.of("id", orgB.toString(), "name", "Museum of Antiquities", "slug", "moa", "status", "ACTIVE")));
+        });
+        server.start();
+        authenticateAs("admin-1");
+
+        java.util.List<CatalogueOrganisationDto> result = client().listOrganisations();
+
+        assertThat(authorization.get()).isEqualTo("Bearer test-token");
+        assertThat(result).extracting(CatalogueOrganisationDto::id).containsExactly(orgA.toString(), orgB.toString());
+        assertThat(result).extracting(CatalogueOrganisationDto::name).containsExactly("Benaki Museum", "Museum of Antiquities");
+    }
+
+    @Test
     void getOrganisation_404_mapsToCatalogueNotFoundException() throws Exception {
         UUID orgId = UUID.randomUUID();
         server.createContext("/api/v1/organisations/" + orgId, exchange -> respondJson(exchange, 404, Map.of("error", "not found")));

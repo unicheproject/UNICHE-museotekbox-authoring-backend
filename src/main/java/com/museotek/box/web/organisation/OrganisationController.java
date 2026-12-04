@@ -2,6 +2,7 @@ package com.museotek.box.web.organisation;
 
 import com.museotek.box.application.organisation.GetOrganisationQuery;
 import com.museotek.box.application.organisation.ListOrgMembersQuery;
+import com.museotek.box.application.organisation.ListOrganisationsQuery;
 import com.museotek.box.application.project.CreateProjectUseCase;
 import com.museotek.box.application.project.ListDeletedProjectsForOrgPassthroughQuery;
 import com.museotek.box.application.project.ListProjectsForOrgPassthroughQuery;
@@ -28,6 +29,7 @@ import java.util.UUID;
 @RequestMapping("/api/v1/organisations")
 public class OrganisationController {
 
+    private final ListOrganisationsQuery listOrganisationsQuery;
     private final GetOrganisationQuery getOrganisationQuery;
     private final ListProjectsForOrgPassthroughQuery listProjectsForOrgQuery;
     private final ListDeletedProjectsForOrgPassthroughQuery listDeletedProjectsForOrgQuery;
@@ -36,6 +38,7 @@ public class OrganisationController {
     private final String toolSlug;
 
     public OrganisationController(
+            ListOrganisationsQuery listOrganisationsQuery,
             GetOrganisationQuery getOrganisationQuery,
             ListProjectsForOrgPassthroughQuery listProjectsForOrgQuery,
             ListDeletedProjectsForOrgPassthroughQuery listDeletedProjectsForOrgQuery,
@@ -43,12 +46,19 @@ public class OrganisationController {
             ListOrgMembersQuery listOrgMembersQuery,
             @Value("${uniche.tool.slug}") String toolSlug
     ) {
+        this.listOrganisationsQuery = listOrganisationsQuery;
         this.getOrganisationQuery = getOrganisationQuery;
         this.listProjectsForOrgQuery = listProjectsForOrgQuery;
         this.listDeletedProjectsForOrgQuery = listDeletedProjectsForOrgQuery;
         this.createProjectUseCase = createProjectUseCase;
         this.listOrgMembersQuery = listOrgMembersQuery;
         this.toolSlug = toolSlug;
+    }
+
+    /** Platform admins get every organisation; anyone else only the organisations they can reach. */
+    @GetMapping
+    public List<OrganisationResponse> listOrganisations() {
+        return listOrganisationsQuery.execute().stream().map(OrganisationResponse::from).toList();
     }
 
     @GetMapping("/{orgId}")

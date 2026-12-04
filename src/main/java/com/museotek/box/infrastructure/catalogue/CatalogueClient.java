@@ -130,6 +130,16 @@ public class CatalogueClient {
                 .body(new ParameterizedTypeReference<List<CatalogueProjectDto>>() {}));
     }
 
+    /** Catalogue decides what the caller sees: a platform admin gets every live organisation, anyone else only the
+     * organisations they can reach. Sorted by name. */
+    public List<CatalogueOrganisationDto> listOrganisations() {
+        return call(() -> restClient.get()
+                .uri("/api/v1/organisations")
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<CatalogueOrganisationDto>>() {}));
+    }
+
     public CatalogueOrganisationDto getOrganisation(UUID orgId) {
         return call(() -> restClient.get()
                 .uri("/api/v1/organisations/{orgId}", orgId)
