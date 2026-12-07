@@ -11,6 +11,7 @@ import com.museotek.box.infrastructure.repository.SceneRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -18,18 +19,22 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Things worth fixing that don't stop a publish, unlike gaps ({@code ExperienceGaps}). They depend on the
+ * Things worth fixing that don't stop a publish, unlike gaps ({@code ExperienceGaps}). Most depend on the
  * organisation's cards, so they can appear or go away without a new publish.
  * <ul>
  *   <li>the organisation has no tagged EXIT card, so a visitor can't leave a visit before it ends;</li>
  *   <li>the experience starts with, or waits for, a kind of card no tagged card matches yet, so nothing on a Box
- *       can trigger it.</li>
+ *       can trigger it;</li>
+ *   <li>a scene waits for both answer cards (A, B, C) and RIGHT/WRONG cards: a scene usually asks one kind of
+ *       question, so mixing them is probably a mistake.</li>
  * </ul>
  */
 @Component
 public class PublishWarnings {
 
     private static final CardRef EXIT = new CardRef(CardKind.ACTION_ROLE, ActionRole.EXIT.name());
+    private static final Set<String> ANSWERS = Set.of(ActionRole.A.name(), ActionRole.B.name(), ActionRole.C.name());
+    private static final Set<String> RIGHT_OR_WRONG = Set.of(ActionRole.RIGHT.name(), ActionRole.WRONG.name());
 
     private final ScanObjectRepository scanObjectRepository;
     private final SceneRepository sceneRepository;
@@ -57,7 +62,8 @@ public class PublishWarnings {
         Set<CardRef> used = new LinkedHashSet<>();
         scenes.stream().map(Scene::getStartCard).forEach(used::add);
         List<Long> sceneIds = scenes.stream().map(Scene::getId).toList();
-        ruleRepository.findBySceneIdInOrderByPositionAsc(sceneIds).stream().map(Rule::getCard).forEach(used::add);
+        List<Rule> rules = ruleRepository.findBySceneIdInOrderByPositionAsc(sceneIds);
+        rules.stream().map(Rule::getCard).forEach(used::add);
         used.remove(null);
         used.remove(EXIT);
         for (CardRef card : used) {
@@ -65,6 +71,27 @@ public class PublishWarnings {
                 warnings.add("no card with an RFID tag is " + card + ", so nothing on a Box can trigger it yet");
             }
         }
+
+        Set<Long> scenesWithAnswers = scenesWaitingFor(rules, ANSWERS);
+        Set<Long> scenesWithRightOrWrong = scenesWaitingFor(rules, RIGHT_OR_WRONG);
+        for (Scene scene : scenes) {
+            if (scenesWithAnswers.contains(scene.getId()) && scenesWithRightOrWrong.contains(scene.getId())) {
+                warnings.add("scene '" + scene.getSceneKey() + "' (" + scene.getName() + ") waits for both answer cards"
+                        + " (A, B, C) and RIGHT/WRONG cards, but a scene usually asks one kind of question");
+            }
+        }
         return warnings;
+    }
+
+    // The scenes with a rule waiting for an action role card of one of these types.
+    private static Set<Long> scenesWaitingFor(List<Rule> rules, Set<String> actionRoles) {
+        Set<Long> sceneIds = new HashSet<>();
+        for (Rule rule : rules) {
+            CardRef card = rule.getCard();
+            if (card != null && card.getKind() == CardKind.ACTION_ROLE && actionRoles.contains(card.getType())) {
+                sceneIds.add(rule.getScene().getId());
+            }
+        }
+        return sceneIds;
     }
 }

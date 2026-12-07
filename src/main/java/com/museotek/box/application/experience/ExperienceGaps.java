@@ -13,6 +13,7 @@ import com.museotek.box.infrastructure.repository.SceneRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,8 @@ import java.util.stream.Collectors;
  *   <li>the start scene has no start card;</li>
  *   <li>a media block with no file chosen;</li>
  *   <li>a SCAN rule with no card chosen;</li>
+ *   <li>a SCAN rule that can never run: an earlier rule in its scene waits for the same card and has no condition
+ *       it lacks, so the earlier one always runs first (a Box runs only the first matching rule);</li>
  *   <li>a VIDEO_ENDED rule in a scene that plays no video;</li>
  *   <li>a BOX_AUDIO effect with no sound chosen.</li>
  * </ul>
@@ -77,6 +80,7 @@ public class ExperienceGaps {
 
         Map<Long, Scene> sceneById = scenes.stream().collect(Collectors.toMap(Scene::getId, Function.identity()));
         Set<Long> scenesWithVideo = new HashSet<>(blockRepository.findSceneIdsWithVideo(sceneIds));
+        Map<Long, List<Rule>> earlierScanRules = new HashMap<>();
         for (Rule rule : ruleRepository.findBySceneIdInOrderByPositionAsc(sceneIds)) {
             Long sceneId = rule.getScene().getId();
             String ruleLabel = "rule '" + rule.getRuleKey() + "' in " + label(sceneById.get(sceneId));
@@ -85,6 +89,15 @@ public class ExperienceGaps {
             }
             if (EXIT.equals(rule.getCard())) {
                 gaps.add(ruleLabel + " waits for the Exit card, which always ends the visit instead");
+            }
+            if (rule.getTriggerType() == RuleTrigger.SCAN && rule.getCard() != null) {
+                List<Rule> earlierInScene = earlierScanRules.computeIfAbsent(sceneId, id -> new ArrayList<>());
+                Rule shadowing = shadowingRule(earlierInScene, rule);
+                if (shadowing != null) {
+                    gaps.add(ruleLabel + " never runs: rule '" + shadowing.getRuleKey()
+                            + "' waits for the same card before it and runs whenever this one would");
+                }
+                earlierInScene.add(rule);
             }
             if (rule.getTriggerType() == RuleTrigger.VIDEO_ENDED && !scenesWithVideo.contains(sceneId)) {
                 gaps.add(ruleLabel + " waits for a video to end, but the scene plays no video");
@@ -96,6 +109,17 @@ public class ExperienceGaps {
             }
         }
         return gaps;
+    }
+
+    // An earlier rule for the same card whose conditions are all among this rule's: whenever this rule's conditions
+    // hold, so do the earlier one's, and the Box runs only the first matching rule.
+    private static Rule shadowingRule(List<Rule> earlierInScene, Rule rule) {
+        for (Rule earlier : earlierInScene) {
+            if (earlier.getCard().equals(rule.getCard()) && rule.getConditions().containsAll(earlier.getConditions())) {
+                return earlier;
+            }
+        }
+        return null;
     }
 
     private static String label(Scene scene) {

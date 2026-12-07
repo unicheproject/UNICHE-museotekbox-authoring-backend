@@ -2,6 +2,7 @@ package com.museotek.box.application.experience;
 
 import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.rule.Rule;
+import com.museotek.box.domain.rule.RuleCondition;
 import com.museotek.box.domain.rule.RuleDestination;
 import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.rule.RuleTrigger;
@@ -94,6 +95,48 @@ class ExperienceGapsTest {
                 "scene '1' (Start) starts with the EXIT card, an action role that behaves the same in every experience",
                 "scene '2' (Quiz) starts with the RIGHT card, an action role that behaves the same in every experience",
                 "rule '1' in scene '1' (Start) waits for the Exit card, which always ends the visit instead");
+    }
+
+    @Test
+    void scanRuleAnEarlierRuleAlwaysRunsBefore_isAGap() {
+        Scene start = scene(1L, "1", "Start", true, card(7L));
+        Scene other = scene(2L, "2", "Quiz", false, null);
+        stubScenes(start, other);
+        RuleCondition twoCorrect = new RuleCondition("VAR_CMP", "correct", "GTE", "2");
+        RuleCondition helped = new RuleCondition("FLAG_IS", "helped", null, "true");
+        CardRef a = new CardRef(CardKind.ACTION_ROLE, "A");
+        when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(List.of(
+                scanRule(start, "1", a, List.of(twoCorrect)),
+                scanRule(start, "2", a, List.of()),
+                // Same card, same conditions in another order: rule 1 always runs first.
+                scanRule(start, "3", a, List.of(helped, twoCorrect)),
+                // Rule 2 has no conditions, so it runs before this one every time.
+                scanRule(start, "4", a, List.of(helped)),
+                // Another card, or another scene: nothing runs before them.
+                scanRule(start, "5", new CardRef(CardKind.ACTION_ROLE, "B"), List.of()),
+                scanRule(other, "6", a, List.of())));
+
+        assertThat(gaps.find(projectId)).containsExactly(
+                "rule '3' in scene '1' (Start) never runs: rule '1' waits for the same card before it and runs whenever this one would",
+                "rule '4' in scene '1' (Start) never runs: rule '2' waits for the same card before it and runs whenever this one would");
+    }
+
+    @Test
+    void scanRuleWithAConditionTheEarlierLacks_isNotAGap() {
+        Scene start = scene(1L, "1", "Start", true, card(7L));
+        stubScenes(start);
+        CardRef a = new CardRef(CardKind.ACTION_ROLE, "A");
+        when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(List.of(
+                scanRule(start, "1", a, List.of(new RuleCondition("VAR_CMP", "correct", "GTE", "2"))),
+                scanRule(start, "2", a, List.of())));
+
+        assertThat(gaps.find(projectId)).isEmpty();
+    }
+
+    private static Rule scanRule(Scene scene, String key, CardRef card, List<RuleCondition> conditions) {
+        Rule rule = rule(scene, key, RuleTrigger.SCAN, card, List.of());
+        rule.setConditions(conditions);
+        return rule;
     }
 
     private void stubScenes(Scene... scenes) {

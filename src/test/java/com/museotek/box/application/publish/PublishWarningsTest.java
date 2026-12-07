@@ -54,6 +54,39 @@ class PublishWarningsTest {
                 "no card with an RFID tag is COLOURED_CARD/GREEN, so nothing on a Box can trigger it yet");
     }
 
+    @Test
+    void sceneWaitingForAnswerCardsAndRightOrWrong_isWarned() {
+        when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(
+                card(CardKind.ACTION_ROLE, "EXIT", "04E1"), card(CardKind.ACTION_ROLE, "A", "04A1"),
+                card(CardKind.ACTION_ROLE, "B", "04B1"), card(CardKind.ACTION_ROLE, "RIGHT", "04C1")));
+        Scene mixed = scene(1L, "1", "Mixed");
+        Scene answers = scene(2L, "2", "Answers");
+        Scene rightOrWrong = scene(3L, "3", "Right or wrong");
+        when(sceneRepository.findByProjectIdOrderByPositionAsc(projectId)).thenReturn(List.of(mixed, answers, rightOrWrong));
+        when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(List.of(
+                rule(mixed, "A"), rule(mixed, "RIGHT"),
+                rule(answers, "A"), rule(answers, "B"),
+                rule(rightOrWrong, "RIGHT"), rule(rightOrWrong, "EXIT")));
+
+        assertThat(publishWarnings.find(orgId, projectId)).containsExactly(
+                "scene '1' (Mixed) waits for both answer cards (A, B, C) and RIGHT/WRONG cards, but a scene usually asks one kind of question");
+    }
+
+    private static Scene scene(Long id, String key, String name) {
+        Scene scene = new Scene();
+        scene.setId(id);
+        scene.setSceneKey(key);
+        scene.setName(name);
+        scene.setStartCard(new CardRef(CardKind.ACTION_ROLE, "A"));
+        return scene;
+    }
+
+    private static Rule rule(Scene scene, String actionRole) {
+        Rule rule = rule(new CardRef(CardKind.ACTION_ROLE, actionRole));
+        rule.setScene(scene);
+        return rule;
+    }
+
     private static ScanObject card(CardKind kind, String type, String rfidTag) {
         ScanObject card = new ScanObject();
         card.setKind(kind);
