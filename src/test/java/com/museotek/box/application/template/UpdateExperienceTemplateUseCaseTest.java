@@ -1,8 +1,9 @@
 package com.museotek.box.application.template;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.museotek.box.application.authorization.PlatformAdminGuard;
+import com.museotek.box.application.authorization.PlatformAdminRequiredException;
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
-import com.museotek.box.application.orgaccess.OrgManagerRequiredException;
 import com.museotek.box.domain.template.ExperienceTemplate;
 import com.museotek.box.domain.template.ExperienceTemplateNotFoundException;
 import com.museotek.box.domain.template.ExperienceTemplateType;
@@ -36,8 +37,10 @@ class UpdateExperienceTemplateUseCaseTest {
     private static final Instant CREATED = Instant.parse("2026-10-01T10:00:00Z");
 
     private final OrgAccessGuard orgAccessGuard = mock(OrgAccessGuard.class);
+    private final PlatformAdminGuard platformAdminGuard = mock(PlatformAdminGuard.class);
     private final ExperienceTemplateRepository templateRepository = mock(ExperienceTemplateRepository.class);
-    private final UpdateExperienceTemplateUseCase useCase = new UpdateExperienceTemplateUseCase(orgAccessGuard, templateRepository, CLOCK);
+    private final UpdateExperienceTemplateUseCase useCase =
+            new UpdateExperienceTemplateUseCase(orgAccessGuard, platformAdminGuard, templateRepository, CLOCK);
 
     private final UUID orgId = UUID.randomUUID();
     private final UUID templateId = UUID.randomUUID();
@@ -94,11 +97,11 @@ class UpdateExperienceTemplateUseCaseTest {
     }
 
     @Test
-    void notAManager_touchesNothing() {
-        doThrow(new OrgManagerRequiredException("no")).when(orgAccessGuard).requireManager(orgId);
+    void notPlatformAdmin_touchesNothing() {
+        doThrow(new PlatformAdminRequiredException("no")).when(platformAdminGuard).requirePlatformAdmin();
 
         assertThatThrownBy(() -> useCase.execute(orgId, templateId, "Mine now", null, null))
-                .isInstanceOf(OrgManagerRequiredException.class);
+                .isInstanceOf(PlatformAdminRequiredException.class);
         verifyNoInteractions(templateRepository);
     }
 

@@ -13,6 +13,10 @@ import java.util.UUID;
 public interface ScanObjectRepository extends JpaRepository<ScanObject, Long> {
     Optional<ScanObject> findByRfidTag(String rfidTag);
 
+    // Which of these RFID tags a card (of any organisation) already has.
+    @Query("select s.rfidTag from ScanObject s where s.rfidTag in :tags")
+    List<String> findTakenRfidTags(@Param("tags") Set<String> tags);
+
     List<ScanObject> findByOrgId(UUID orgId);
 
     Optional<ScanObject> findByIdAndOrgId(Long id, UUID orgId);

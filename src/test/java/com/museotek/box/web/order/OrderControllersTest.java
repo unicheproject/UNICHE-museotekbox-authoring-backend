@@ -20,6 +20,7 @@ import com.museotek.box.domain.order.InvalidOrderException;
 import com.museotek.box.domain.order.OrderNotFoundException;
 import com.museotek.box.domain.order.OrderNotPendingException;
 import com.museotek.box.domain.scanobject.CardColour;
+import com.museotek.box.domain.scanobject.DuplicateRfidTagException;
 import com.museotek.box.web.error.GlobalExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -52,9 +54,8 @@ class OrderControllersTest {
     private final OrderSetUseCase orderSetUseCase = mock(OrderSetUseCase.class);
 
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new OrgOrderController(placeUseCase, listOrgQuery, getOrgQuery, cancelUseCase),
-                    new AdminOrderController(listAllQuery, getQuery, fulfilUseCase),
-                    new SetOrderController(orderSetUseCase))
+            .standaloneSetup(new OrgOrderController(placeUseCase, listOrgQuery, getOrgQuery, cancelUseCase, orderSetUseCase),
+                    new AdminOrderController(listAllQuery, getQuery, fulfilUseCase))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
 
@@ -93,7 +94,7 @@ class OrderControllersTest {
         order.setSetName("Coloured cards");
         when(orderSetUseCase.execute(orgId, 5L)).thenReturn(order);
 
-        mockMvc.perform(post("/api/v1/organisations/{orgId}/sets/{setId}/order", orgId, 5L))
+        mockMvc.perform(post(ORG_ORDERS + "/from-set/{setId}", orgId, 5L))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.setId").value(5))
@@ -105,7 +106,7 @@ class OrderControllersTest {
     void orderSet_unknownSet_is404() throws Exception {
         when(orderSetUseCase.execute(orgId, 9L)).thenThrow(new CardSetNotFoundException("No set 9"));
 
-        mockMvc.perform(post("/api/v1/organisations/{orgId}/sets/{setId}/order", orgId, 9L))
+        mockMvc.perform(post(ORG_ORDERS + "/from-set/{setId}", orgId, 9L))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("SET_NOT_FOUND"));
     }
@@ -145,9 +146,11 @@ class OrderControllersTest {
     void admin_fulfil_answersTheOrderWithItsCollection() throws Exception {
         CardOrder fulfilled = order(CardOrderStatus.FULFILLED);
         fulfilled.setCollectionId(55L);
-        when(fulfilUseCase.execute(12L)).thenReturn(fulfilled);
+        when(fulfilUseCase.execute(12L, List.of(List.of("R1", "R2"), List.of("O1")))).thenReturn(fulfilled);
 
-        mockMvc.perform(post("/api/v1/orders/{id}/fulfil", 12L))
+        mockMvc.perform(post("/api/v1/orders/{id}/fulfil", 12L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\": [{\"rfidTags\": [\"R1\", \"R2\"]}, {\"rfidTags\": [\"O1\"]}]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FULFILLED"))
                 .andExpect(jsonPath("$.collectionId").value(55));
@@ -155,9 +158,23 @@ class OrderControllersTest {
 
     @Test
     void admin_fulfil_notAnAdmin_is403() throws Exception {
-        when(fulfilUseCase.execute(12L)).thenThrow(new PlatformAdminRequiredException("no"));
+        when(fulfilUseCase.execute(eq(12L), any())).thenThrow(new PlatformAdminRequiredException("no"));
 
-        mockMvc.perform(post("/api/v1/orders/{id}/fulfil", 12L)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/orders/{id}/fulfil", 12L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\": []}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void admin_fulfil_aTagAlreadyOnACard_is409WithItsCode() throws Exception {
+        when(fulfilUseCase.execute(eq(12L), any())).thenThrow(new DuplicateRfidTagException("R2"));
+
+        mockMvc.perform(post("/api/v1/orders/{id}/fulfil", 12L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\": [{\"rfidTags\": [\"R2\"]}]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_RFID_TAG"));
     }
 
     private CardOrder order(CardOrderStatus status) {

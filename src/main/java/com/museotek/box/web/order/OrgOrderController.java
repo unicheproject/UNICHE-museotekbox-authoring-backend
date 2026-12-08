@@ -4,6 +4,7 @@ import com.museotek.box.application.carddesign.CardDesignInput;
 import com.museotek.box.application.order.CancelOrderUseCase;
 import com.museotek.box.application.order.GetOrgOrderQuery;
 import com.museotek.box.application.order.ListOrgOrdersQuery;
+import com.museotek.box.application.order.OrderSetUseCase;
 import com.museotek.box.application.order.PlaceOrderUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.HttpStatus;
@@ -31,13 +32,16 @@ public class OrgOrderController {
     private final ListOrgOrdersQuery listOrgOrdersQuery;
     private final GetOrgOrderQuery getOrgOrderQuery;
     private final CancelOrderUseCase cancelOrderUseCase;
+    private final OrderSetUseCase orderSetUseCase;
 
     public OrgOrderController(PlaceOrderUseCase placeOrderUseCase, ListOrgOrdersQuery listOrgOrdersQuery,
-                              GetOrgOrderQuery getOrgOrderQuery, CancelOrderUseCase cancelOrderUseCase) {
+                              GetOrgOrderQuery getOrgOrderQuery, CancelOrderUseCase cancelOrderUseCase,
+                              OrderSetUseCase orderSetUseCase) {
         this.placeOrderUseCase = placeOrderUseCase;
         this.listOrgOrdersQuery = listOrgOrdersQuery;
         this.getOrgOrderQuery = getOrgOrderQuery;
         this.cancelOrderUseCase = cancelOrderUseCase;
+        this.orderSetUseCase = orderSetUseCase;
     }
 
     @Operation(summary = "Order cards",
@@ -49,6 +53,15 @@ public class OrgOrderController {
     public ResponseEntity<CardOrderResponse> place(@PathVariable UUID orgId, @RequestBody PlaceRequest request) {
         var order = placeOrderUseCase.execute(orgId, request.note(), request.items());
         return ResponseEntity.status(HttpStatus.CREATED).body(CardOrderResponse.from(order));
+    }
+
+    @Operation(summary = "Order a set",
+            description = "Managers only. No body. Places a PENDING order with the set's items (a copy: editing the set "
+                    + "later doesn't change the order); the answer has setId and setName. Fulfilling it names the new "
+                    + "collection after the set. 404 SET_NOT_FOUND; 400 INVALID_ORDER if the set has more than 1000 cards.")
+    @PostMapping("/from-set/{setId}")
+    public ResponseEntity<CardOrderResponse> orderSet(@PathVariable UUID orgId, @PathVariable Long setId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(CardOrderResponse.from(orderSetUseCase.execute(orgId, setId)));
     }
 
     @Operation(summary = "List the organisation's orders", description = "Managers only. Newest first.")

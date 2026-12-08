@@ -75,7 +75,7 @@ public class ExperienceTemplateController {
     }
 
     @Operation(summary = "Create one of the organisation's own templates",
-            description = "Managers only. {\"type\", \"name\", \"description\", \"defaults\"}: type is one of the template "
+            description = "Platform admins only (403 FORBIDDEN otherwise). {\"type\", \"name\", \"description\", \"defaults\"}: type is one of the template "
                     + "types, defaults a JSON object of the form's starting values (left out = the frontend's built-in ones). "
                     + "400 INVALID_TEMPLATE for an unknown type, a blank or too long name, a description over 1000 characters, "
                     + "or defaults that aren't a JSON object or are over 64 KB.")
@@ -87,7 +87,7 @@ public class ExperienceTemplateController {
     }
 
     @Operation(summary = "Change one of the organisation's own templates",
-            description = "Managers only. Send only the fields to change; \"description\": \"\" clears it. The type can't "
+            description = "Platform admins only (403 FORBIDDEN otherwise). Send only the fields to change; \"description\": \"\" clears it. The type can't "
                     + "change. 403 TEMPLATE_NOT_EDITABLE for a global template. Experiences made from it don't change.")
     @PatchMapping("/{templateId}")
     public ExperienceTemplateResponse update(
@@ -99,7 +99,8 @@ public class ExperienceTemplateController {
     }
 
     @Operation(summary = "Delete one of the organisation's own templates",
-            description = "Managers only. 403 TEMPLATE_NOT_EDITABLE for a global template. Experiences made from it don't change.")
+            description = "Platform admins only (403 FORBIDDEN otherwise). 403 TEMPLATE_NOT_EDITABLE for a global template. "
+                    + "Experiences made from it don't change.")
     @DeleteMapping("/{templateId}")
     public ResponseEntity<Void> delete(@PathVariable UUID orgId, @PathVariable UUID templateId) {
         deleteExperienceTemplateUseCase.execute(orgId, templateId);

@@ -19,6 +19,7 @@ import com.museotek.box.domain.order.InvalidOrderException;
 import com.museotek.box.domain.order.OrderNotFoundException;
 import com.museotek.box.domain.order.OrderNotPendingException;
 import com.museotek.box.domain.scanobject.CardColour;
+import com.museotek.box.domain.scanobject.DuplicateRfidTagException;
 import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.infrastructure.repository.CardOrderRepository;
 import com.museotek.box.infrastructure.repository.CardSetRepository;
@@ -34,6 +35,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -189,7 +191,7 @@ class OrderUseCasesTest {
     }
 
     @Test
-    void fulfil_createsOneUntaggedCardPerOrderedCard_andACollectionOfThem() {
+    void fulfil_createsOneTaggedCardPerOrderedCard_andACollectionOfThem() {
         CardOrder order = stored(orgId, CardOrderStatus.PENDING);
         order.addItem(CardOrderItem.of(design(CardKind.COLOURED_CARD, "Red card"), 3));
         order.addItem(CardOrderItem.of(design(CardKind.THREE_D_PRINTED_OBJECT, "Owl"), 1));
@@ -200,10 +202,11 @@ class OrderUseCasesTest {
             return collection;
         });
 
-        CardOrder fulfilled = fulfil.execute(12L);
+        CardOrder fulfilled = fulfil.execute(12L, List.of(List.of("R1", "R2", "R3"), List.of("O1")));
 
         assertThat(savedCards).extracting(ScanObject::getType).containsExactly("RED", "RED", "RED", "owl.stl");
-        assertThat(savedCards).allMatch(card -> card.getOrgId().equals(orgId) && card.getRfidTag() == null);
+        assertThat(savedCards).extracting(ScanObject::getRfidTag).containsExactly("R1", "R2", "R3", "O1");
+        assertThat(savedCards).allMatch(card -> card.getOrgId().equals(orgId));
         assertThat(savedCards).extracting(ScanObject::getKind).containsExactly(CardKind.COLOURED_CARD, CardKind.COLOURED_CARD,
                 CardKind.COLOURED_CARD, CardKind.THREE_D_PRINTED_OBJECT);
 
@@ -228,7 +231,7 @@ class OrderUseCasesTest {
         when(collectionRepository.existsByOrgIdAndNameIgnoreCase(orgId, "Order 12 (2)")).thenReturn(true);
         when(collectionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        fulfil.execute(12L);
+        fulfil.execute(12L, List.of(List.of("R1")));
 
         ArgumentCaptor<ScanObjectCollection> collection = ArgumentCaptor.forClass(ScanObjectCollection.class);
         verify(collectionRepository).save(collection.capture());
@@ -245,7 +248,7 @@ class OrderUseCasesTest {
         when(collectionRepository.existsByOrgIdAndNameIgnoreCase(orgId, "Coloured cards")).thenReturn(true);
         when(collectionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        fulfil.execute(12L);
+        fulfil.execute(12L, List.of(List.of("R1")));
 
         ArgumentCaptor<ScanObjectCollection> collection = ArgumentCaptor.forClass(ScanObjectCollection.class);
         verify(collectionRepository).save(collection.capture());
@@ -262,7 +265,7 @@ class OrderUseCasesTest {
         when(collectionRepository.existsByOrgIdAndNameIgnoreCase(orgId, longName)).thenReturn(true);
         when(collectionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        fulfil.execute(12L);
+        fulfil.execute(12L, List.of(List.of("R1")));
 
         ArgumentCaptor<ScanObjectCollection> collection = ArgumentCaptor.forClass(ScanObjectCollection.class);
         verify(collectionRepository).save(collection.capture());
@@ -273,7 +276,7 @@ class OrderUseCasesTest {
     void fulfil_aCancelledOrder_is409_andCreatesNothing() {
         stored(orgId, CardOrderStatus.CANCELLED);
 
-        assertThatThrownBy(() -> fulfil.execute(12L)).isInstanceOf(OrderNotPendingException.class);
+        assertThatThrownBy(() -> fulfil.execute(12L, List.of())).isInstanceOf(OrderNotPendingException.class);
         verifyNoInteractions(scanObjectRepository, collectionRepository, events);
     }
 
@@ -281,8 +284,48 @@ class OrderUseCasesTest {
     void fulfil_notAPlatformAdmin_touchesNothing() {
         doThrow(new PlatformAdminRequiredException("no")).when(platformAdminGuard).requirePlatformAdmin();
 
-        assertThatThrownBy(() -> fulfil.execute(12L)).isInstanceOf(PlatformAdminRequiredException.class);
+        assertThatThrownBy(() -> fulfil.execute(12L, List.of())).isInstanceOf(PlatformAdminRequiredException.class);
         verifyNoInteractions(orderRepository, scanObjectRepository, collectionRepository);
+    }
+
+    @Test
+    void fulfil_tagsThatDontMatchTheLines_areRefused_andCreateNothing() {
+        CardOrder order = stored(orgId, CardOrderStatus.PENDING);
+        order.addItem(CardOrderItem.of(design(CardKind.COLOURED_CARD, "Red card"), 2));
+        order.addItem(CardOrderItem.of(design(CardKind.THREE_D_PRINTED_OBJECT, "Owl"), 1));
+
+        List<List<List<String>>> bad = new ArrayList<>();
+        bad.add(null);                                                    // no tags at all
+        bad.add(List.of(List.of("R1", "R2")));                            // a line missing
+        bad.add(List.of(List.of("R1"), List.of("O1")));                   // too few tags on line 1
+        bad.add(List.of(List.of("R1", "R2", "R3"), List.of("O1")));       // too many
+        bad.add(List.of(List.of("R1", " "), List.of("O1")));              // blank
+        bad.add(List.of(List.of("R1", "x".repeat(256)), List.of("O1")));  // too long
+        bad.add(List.of(List.of("R1", "R2"), List.of("R1")));             // sent twice
+        List<List<String>> nullLine = new ArrayList<>();
+        nullLine.add(List.of("R1", "R2"));
+        nullLine.add(null);
+        bad.add(nullLine);
+
+        for (List<List<String>> tags : bad) {
+            assertThatThrownBy(() -> fulfil.execute(12L, tags)).as("tags %s", tags).isInstanceOf(InvalidOrderException.class);
+        }
+        verify(scanObjectRepository, never()).saveAll(anyList());
+        verifyNoInteractions(collectionRepository, events);
+        assertThat(order.getStatus()).isEqualTo(CardOrderStatus.PENDING);
+    }
+
+    @Test
+    void fulfil_aTagAlreadyOnACard_is409_andCreatesNothing() {
+        CardOrder order = stored(orgId, CardOrderStatus.PENDING);
+        order.addItem(CardOrderItem.of(design(CardKind.COLOURED_CARD, "Red card"), 2));
+        when(scanObjectRepository.findTakenRfidTags(Set.of("R1", "R2"))).thenReturn(List.of("R2"));
+
+        assertThatThrownBy(() -> fulfil.execute(12L, List.of(List.of("R1", "R2"))))
+                .isInstanceOf(DuplicateRfidTagException.class)
+                .hasMessageContaining("R2");
+        verify(scanObjectRepository, never()).saveAll(anyList());
+        verifyNoInteractions(collectionRepository, events);
     }
 
     private CardSet givenSet(Long id, String name, int reds, int owls) {
