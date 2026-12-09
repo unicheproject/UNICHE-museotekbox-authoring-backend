@@ -149,6 +149,7 @@ All of these answer `400`; before, some were a `500` and some were accepted.
 | scene, block and rule keys in an experience save | a positive whole number of at most 9 digits | `400 VALIDATION_ERROR` |
 | a scene's name | at most 255 characters | `400 VALIDATION_ERROR` |
 | the lists in an experience save (`variables`, `scenes`, `blocks`, `rules`) | no empty (`null`) entries | `400 VALIDATION_ERROR` |
+| `position` of scenes, and of blocks and rules within a scene | 0 or more, no two the same (send 0, 1, 2… in the order shown) | `400 VALIDATION_ERROR` |
 | `scanObjectIds` when creating a collection or setting its cards | at most 5000 | `400 INVALID_COLLECTION` |
 | an order or set line's `imageUrl` / `modelRef` | not a colour or action role name (`red`, `EXIT`, `A`…), like a card's type | `400 INVALID_ORDER` / `400 INVALID_SET` |
 

@@ -30,7 +30,8 @@ experience, never one panel at a time.
 A complete body for step 3 on a new project. It can be sent as-is: plain JSON, no
 comments. Keys start at `"1"` because a new project's counters start at 1. A key is a positive whole number of at
 most 9 digits, sent as a string. A scene's name is at most 255 characters, and no list may hold an empty (`null`)
-entry.
+entry. A `position` is 0 or more, and two scenes, or two blocks or two rules in the same scene, never share one:
+positions set the order (rules are checked in that order, and only the first match runs).
 
 ```
 PUT /api/v1/projects/{id}/experience

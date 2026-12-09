@@ -506,6 +506,48 @@ class ExperienceDocumentValidatorTest {
     }
 
     @Test
+    void twoRulesAtTheSamePosition_areRejected_becauseTheBoxRunsOnlyTheFirstMatch() {
+        RuleDocument red = rule("1", 1, scan(new CardDocument("COLOURED_CARD", "RED")), null, List.of(), goTo("2"));
+        RuleDocument other = rule("2", 1, trigger("SCAN_OTHER"), null, List.of(), STAY);
+        ExperienceDocument document = document(List.of(
+                scene("1", true, List.of(), List.of(red, other)),
+                scene("2", false, List.of(), List.of())));
+
+        ExperienceValidationResult result = validator.validate(document, EMPTY_PROJECT_CONTEXT);
+
+        assertThat(result.errors()).containsExactly("rule '2' in scene '1' has position 1, the same as another rule in the scene");
+    }
+
+    @Test
+    void twoBlocksOrTwoScenesAtTheSamePosition_areRejected() {
+        BlockDocument first = new BlockDocument("1", "TEXT", 0, "{}", null);
+        BlockDocument second = new BlockDocument("2", "TEXT", 0, "{}", null);
+        ExperienceDocument document = document(List.of(
+                new SceneDocument("1", "Start", 0, true, null, List.of(first, second), List.of()),
+                new SceneDocument("2", "Next", 0, false, null, List.of(), List.of())));
+
+        ExperienceValidationResult result = validator.validate(document, EMPTY_PROJECT_CONTEXT);
+
+        assertThat(result.errors()).contains(
+                "block '2' in scene '1' has position 0, the same as another block in the scene",
+                "scene '2' has position 0, the same as another scene");
+    }
+
+    @Test
+    void theSamePositionInDifferentScenes_isFine_andANegativeOneIsRejected() {
+        RuleDocument inFirst = rule("1", 0, trigger("SCAN_OTHER"), null, List.of(), goTo("2"));
+        RuleDocument inSecond = rule("2", 0, trigger("SCAN_OTHER"), null, List.of(), STAY);
+        RuleDocument negative = rule("3", -1, trigger("SCENE_ENTERED"), null, List.of(), STAY);
+        ExperienceDocument document = document(List.of(
+                scene("1", true, List.of(), List.of(inFirst)),
+                scene("2", false, List.of(), List.of(inSecond, negative))));
+
+        ExperienceValidationResult result = validator.validate(document, EMPTY_PROJECT_CONTEXT);
+
+        assertThat(result.errors()).containsExactly("rule '3' in scene '2' needs a position of 0 or more, not -1");
+    }
+
+    @Test
     void randomDestination_isValidWithTwoOrMoreScenes() {
         // MIET's dice: the sixth face lets the Box pick one of the key scenes.
         RuleDocument dice = rule("1", 0, scan(new CardDocument("COLOURED_CARD", "RED")), null, List.of(), random(List.of("2", "3")));
@@ -624,8 +666,11 @@ class ExperienceDocumentValidatorTest {
                 .anyMatch(e -> e.contains("exactly one scene must have is_start"));
     }
 
+    // Each scene made in a test gets the next position, as the editor sends them (positions must differ).
+    private int nextScenePosition = 0;
+
     private SceneDocument scene(String sceneKey, boolean isStart, List<BlockDocument> blocks, List<RuleDocument> rules) {
-        return new SceneDocument(sceneKey, "Scene " + sceneKey, 0, isStart, null, blocks, rules);
+        return new SceneDocument(sceneKey, "Scene " + sceneKey, nextScenePosition++, isStart, null, blocks, rules);
     }
 
     private BlockDocument block(String blockKey) {

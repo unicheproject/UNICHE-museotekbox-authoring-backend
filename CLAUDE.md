@@ -206,6 +206,8 @@ disagree, this file wins and the document is fixed.
   code for known constraints (`GlobalExceptionHandler.CODE_BY_CONSTRAINT`), `CONCURRENT_CHANGE` otherwise; any other
   database error stays a 500. Why: the checks run before saving, so only a race reaches the database; a new unique
   constraint with its own check belongs in that map.
+- 2026-12-09 Positions are 0 or more and unique among siblings (scenes; blocks, and rules, per scene), checked on
+  save; order is position alone. Why: the Box runs only the first matching rule, so a tie made the order undefined.
 
 **Kept as is from the guidelines audit (2026-10-23, do not "fix" in passing):**
 - Error body stays `ErrorEnvelope`, not RFC 9457 problem details. Why: the format changes together with the frontend

@@ -102,7 +102,10 @@ media delete is already refused while anything uses the file). Write the rule in
 422. `BlockType` and `docs/experience-api-flow.md` say the file is optional; `docs/frontend-published-experiences.md`
 lists it as a gap. Example: a question screen with text answers only can't be published.
 
-### 3.3 Duplicate positions — open
+### 3.3 Duplicate positions — decided and fixed (uncommitted, 2026-12-09)
+Decision: a position is 0 or more and unique among its siblings (scenes in the experience; blocks, and rules, within a
+scene); the save check refuses anything else with 400. Order stays position alone.
+
 Two rules (or scenes, or blocks) with the same `position` are accepted. The validator checks them in the document's
 order, but the database returns them ordered by position only, with no tie-breaker, so the published order can differ.
 The Box runs only the first matching rule, so a different order can change which rule runs. Options: reject duplicate

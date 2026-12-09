@@ -83,6 +83,7 @@ public class ExperienceDocumentValidator {
         validateFlow(document, errors);
         validateVariables(document, errors);
         validateKeys(document, errors);
+        validatePositions(document, errors);
         validateGraph(document, errors);
         validateMediaReferences(document, context, errors);
         validateBoxOnly(document, errors);
@@ -180,6 +181,37 @@ public class ExperienceDocumentValidator {
             for (RuleDocument rule : scene.rules()) {
                 checkKey("rule_key", rule.ruleKey(), seenRuleKeys, errors);
             }
+        }
+    }
+
+    // Order is by position alone: scenes in the editor, blocks on screen, and rules in the order the Box checks them
+    // (it runs only the first matching rule). So a position is 0 or more and unique among its siblings: two rules at
+    // the same position would have no defined order, and the Box could run a different one than the editor shows.
+    private void validatePositions(ExperienceDocument document, List<String> errors) {
+        Set<Integer> scenePositions = new HashSet<>();
+        for (SceneDocument scene : document.scenes()) {
+            String sceneLabel = "scene '" + scene.sceneKey() + "'";
+            checkPosition(sceneLabel, scene.position(), scenePositions, "another scene", errors);
+            Set<Integer> blockPositions = new HashSet<>();
+            for (BlockDocument block : scene.blocks()) {
+                checkPosition("block '" + block.blockKey() + "' in " + sceneLabel, block.position(), blockPositions,
+                        "another block in the scene", errors);
+            }
+            Set<Integer> rulePositions = new HashSet<>();
+            for (RuleDocument rule : scene.rules()) {
+                checkPosition("rule '" + rule.ruleKey() + "' in " + sceneLabel, rule.position(), rulePositions,
+                        "another rule in the scene", errors);
+            }
+        }
+    }
+
+    private void checkPosition(String label, Integer position, Set<Integer> seenSoFar, String sibling, List<String> errors) {
+        if (position == null || position < 0) {
+            errors.add(label + " needs a position of 0 or more, not " + position);
+            return;
+        }
+        if (!seenSoFar.add(position)) {
+            errors.add(label + " has position " + position + ", the same as " + sibling);
         }
     }
 
