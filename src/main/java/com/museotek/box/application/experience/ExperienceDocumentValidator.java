@@ -42,7 +42,8 @@ import java.util.stream.Collectors;
 public class ExperienceDocumentValidator {
 
     // scene_key/block_key/rule_key are plain positive-integer strings (no leading zeros).
-    private static final Pattern KEY_PATTERN = Pattern.compile("^[1-9]\\d*$");
+    // At most 9 digits, so every key fits in an int (the project counters) with room to count on.
+    private static final Pattern KEY_PATTERN = Pattern.compile("^[1-9]\\d{0,8}$");
 
     // Variable keys are names the frontend picks ("correct", "found"), not counter-issued numbers.
     private static final Pattern VARIABLE_KEY_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z0-9_]{0,63}$");
@@ -184,7 +185,7 @@ public class ExperienceDocumentValidator {
 
     private void checkKey(String fieldName, String key, Set<String> seenSoFar, List<String> errors) {
         if (key == null || !KEY_PATTERN.matcher(key).matches()) {
-            errors.add(fieldName + " '" + key + "' is not well-formed (expected a positive integer string)");
+            errors.add(fieldName + " '" + key + "' is not well-formed (expected a positive integer string of at most 9 digits)");
             return;
         }
         if (!seenSoFar.add(key)) {

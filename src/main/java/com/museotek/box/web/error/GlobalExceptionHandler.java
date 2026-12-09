@@ -46,9 +46,11 @@ import com.museotek.box.infrastructure.catalogue.CatalogueTimeoutException;
 import com.museotek.box.infrastructure.catalogue.CatalogueUnavailableException;
 import com.museotek.box.infrastructure.catalogue.CatalogueUnprocessableException;
 import com.museotek.box.infrastructure.logging.CorrelationIdFilter;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -66,6 +68,8 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -418,6 +422,44 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorEnvelope handleMissingHeader(MissingRequestHeaderException e) {
         return new ErrorEnvelope("MISSING_HEADER", "Required header '" + e.getHeaderName() + "' is missing", List.of(), requestId());
+    }
+
+    // The use cases check uniqueness before saving, so this is two requests doing the same thing at the same moment:
+    // both passed the check and the database refused the second. A known unique constraint answers with the code the
+    // check itself would have given; any other unique or foreign key violation with CONCURRENT_CHANGE. Anything else
+    // (a value too long, a missing value) is a bug the checks should have caught, so it stays a 500.
+    private static final Map<String, String> CODE_BY_CONSTRAINT = Map.of(
+            "uk_scan_objects_rfid_tag", "DUPLICATE_RFID_TAG",
+            "uk_collections_org_name", "COLLECTION_NAME_TAKEN",
+            "uk_card_sets_name", "SET_NAME_TAKEN",
+            "uk_boxes_serial_number", "DUPLICATE_SERIAL_NUMBER");
+    // PostgreSQL's SQLSTATE for unique_violation and foreign_key_violation.
+    private static final Set<String> CONFLICT_STATES = Set.of("23505", "23503");
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorEnvelope> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        ConstraintViolationException violation = constraintViolation(e);
+        if (violation == null || !CONFLICT_STATES.contains(violation.getSQLState())) {
+            return handleUnexpected(e);
+        }
+        String constraint = violation.getConstraintName();
+        log.info("Refused by database constraint {}", constraint);
+        String code = constraint == null ? null : CODE_BY_CONSTRAINT.get(constraint);
+        if (code != null) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ErrorEnvelope(code, "Already taken (by a request at the same moment)", List.of(), requestId()));
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorEnvelope("CONCURRENT_CHANGE",
+                "Another request changed the same data at the same moment; reload and try again", List.of(), requestId()));
+    }
+
+    private static ConstraintViolationException constraintViolation(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation) {
+                return violation;
+            }
+        }
+        return null;
     }
 
     /**

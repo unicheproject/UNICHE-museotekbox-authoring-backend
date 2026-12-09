@@ -3,18 +3,21 @@ package com.museotek.box.infrastructure.repository;
 import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.support.TestcontainersConfiguration;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // Scan object queries against real Postgres + Liquibase.
 @DataJpaTest
@@ -38,6 +41,23 @@ class ScanObjectRepositoryTest {
         assertThat(scanObjectRepository.findTakenRfidTags(Set.of("A-" + suffix, "B-" + suffix, "C-" + suffix)))
                 .containsExactlyInAnyOrder("A-" + suffix, "B-" + suffix);
         assertThat(scanObjectRepository.findTakenRfidTags(Set.of("C-" + suffix))).isEmpty();
+    }
+
+    @Test
+    void aSecondCardWithTheSameTag_isRefusedByNameOfItsConstraint() {
+        String tag = "T-" + UUID.randomUUID();
+        card(UUID.randomUUID(), tag);
+        ScanObject second = new ScanObject();
+        second.setKind(CardKind.COLOURED_CARD);
+        second.setType("RED");
+        second.setOrgId(UUID.randomUUID());
+        second.setRfidTag(tag);
+
+        // GlobalExceptionHandler maps the refusal to DUPLICATE_RFID_TAG by this constraint name.
+        assertThatThrownBy(() -> scanObjectRepository.saveAndFlush(second))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasCauseInstanceOf(ConstraintViolationException.class)
+                .cause().extracting("constraintName").isEqualTo("uk_scan_objects_rfid_tag");
     }
 
     private void card(UUID org, String rfidTag) {

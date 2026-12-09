@@ -303,6 +303,16 @@ class ExperienceDocumentValidatorTest {
     }
 
     @Test
+    void aKeyOver9Digits_isRejected_insteadOfOverflowing() {
+        ExperienceDocument document = document(List.of(
+                scene("1234567890", true, List.of(), List.of())));
+
+        ExperienceValidationResult result = validator.validate(document, EMPTY_PROJECT_CONTEXT);
+
+        assertThat(result.errors()).anyMatch(e -> e.contains("'1234567890'") && e.contains("not well-formed"));
+    }
+
+    @Test
     void duplicateSceneKey_isRejected() {
         ExperienceDocument document = document(List.of(
                 scene("1", true, List.of(), List.of()),

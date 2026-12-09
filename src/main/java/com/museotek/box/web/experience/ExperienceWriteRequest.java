@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
@@ -20,8 +21,8 @@ import java.util.List;
 public record ExperienceWriteRequest(
         @NotBlank String output,
         @NotNull @Valid FlowRequest flow,
-        @NotNull @Valid List<VariableRequest> variables,
-        @NotNull @Valid List<SceneRequest> scenes
+        @NotNull @Valid List<@NotNull VariableRequest> variables,
+        @NotNull @Valid List<@NotNull SceneRequest> scenes
 ) {
 
     /**
@@ -48,12 +49,12 @@ public record ExperienceWriteRequest(
 
     public record SceneRequest(
             @NotBlank String sceneKey,
-            @NotBlank String name,
+            @NotBlank @Size(max = 255) String name,
             @NotNull Integer position,
             boolean isStart,
             CardRequest startCard,
-            @NotNull @Valid List<BlockRequest> blocks,
-            @NotNull @Valid List<RuleRequest> rules
+            @NotNull @Valid List<@NotNull BlockRequest> blocks,
+            @NotNull @Valid List<@NotNull RuleRequest> rules
     ) {
         ExperienceDocument.SceneDocument toDocument() {
             List<ExperienceDocument.BlockDocument> blockDocuments = blocks.stream()

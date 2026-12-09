@@ -22,10 +22,12 @@ import com.museotek.box.infrastructure.catalogue.CatalogueUnprocessableException
 import com.museotek.box.infrastructure.logging.CorrelationIdFilter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -40,6 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.sql.SQLException;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -180,6 +183,12 @@ class GlobalExceptionHandlerTest {
         void noResourceFound() throws NoResourceFoundException {
             throw new NoResourceFoundException(HttpMethod.GET, "test/no-resource");
         }
+
+        @GetMapping("/constraint/{sqlState}/{constraint}")
+        void constraint(@PathVariable String sqlState, @PathVariable String constraint) {
+            throw new DataIntegrityViolationException("could not execute statement", new ConstraintViolationException(
+                    "could not execute statement", new SQLException("violation", sqlState), constraint));
+        }
     }
 
     record ValidatedBody(@NotBlank String name) {}
@@ -224,6 +233,34 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
                 .andExpect(jsonPath("$.message").value("You do not have access to this resource"));
+    }
+
+    @Test
+    void aKnownUniqueConstraint_answersThatChecksOwnCode() throws Exception {
+        mockMvc.perform(get("/test/constraint/23505/uk_scan_objects_rfid_tag"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_RFID_TAG"));
+        mockMvc.perform(get("/test/constraint/23505/uk_collections_org_name"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COLLECTION_NAME_TAKEN"));
+    }
+
+    @Test
+    void anyOtherUniqueOrForeignKeyViolation_isAConcurrentChange() throws Exception {
+        mockMvc.perform(get("/test/constraint/23505/box_projects_pkey"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENT_CHANGE"));
+        mockMvc.perform(get("/test/constraint/23503/fk_something"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENT_CHANGE"));
+    }
+
+    @Test
+    void anotherKindOfViolation_staysA500() throws Exception {
+        // 23502 = not_null_violation: a missing value the checks should have caught, so a bug.
+        mockMvc.perform(get("/test/constraint/23502/scenes_name"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
     }
 
     @Test

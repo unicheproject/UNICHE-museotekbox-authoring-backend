@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,6 +41,15 @@ class CollectionRulesTest {
     void noCards_isAnEmptySet_withoutAQuery() {
         assertThat(rules.requireOwnCards(orgId, null)).isEmpty();
         assertThat(rules.requireOwnCards(orgId, List.of())).isEmpty();
+        verifyNoInteractions(scanObjectRepository);
+    }
+
+    @Test
+    void moreThan5000Cards_isRefused_withoutAQuery() {
+        List<Long> tooMany = LongStream.rangeClosed(1, 5001).boxed().toList();
+
+        assertThatThrownBy(() -> rules.requireOwnCards(orgId, tooMany))
+                .isInstanceOf(InvalidCollectionException.class).hasMessageContaining("5000");
         verifyNoInteractions(scanObjectRepository);
     }
 

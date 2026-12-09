@@ -15,6 +15,8 @@ import java.util.UUID;
 public class CollectionRules {
 
     static final int MAX_NAME_LENGTH = 255;
+    // Far above any real collection, and far below the database driver's limit on one query's parameters.
+    static final int MAX_CARDS = 5000;
 
     private final ScanObjectRepository scanObjectRepository;
 
@@ -42,6 +44,9 @@ public class CollectionRules {
         Set<Long> ids = new LinkedHashSet<>();
         if (scanObjectIds == null) {
             return ids;
+        }
+        if (scanObjectIds.size() > MAX_CARDS) {
+            throw new InvalidCollectionException("A collection can hold at most " + MAX_CARDS + " cards");
         }
         for (Long id : scanObjectIds) {
             if (id == null) {

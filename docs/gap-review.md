@@ -18,7 +18,7 @@ input that ends in a 500.
 
 ## 1. Real bugs
 
-### 1.1 Two saves with the same If-Match can both succeed — fixed (uncommitted, 2026-12-09)
+### 1.1 Two saves with the same If-Match can both succeed — fixed in bcc5f8b
 - Where: `SaveExperienceUseCase.java:95`.
 - What happens: save reads the project's `docVersion` and compares it with the `If-Match` header, but without a row
   lock, and `Project` has no `@Version` column. Two saves sent at the same moment (two tabs, or a double-click) both
@@ -27,7 +27,7 @@ input that ends in a 500.
   between the two saves, the next publish sees "unchanged" and does nothing, so the Boxes keep playing an older copy.
 - Fix: load the project with the existing `findByIdForUpdate` (a row lock), as publish already does.
 
-### 1.2 Restoring a deleted experience skips the start-card check — fixed (uncommitted, 2026-12-09)
+### 1.2 Restoring a deleted experience skips the start-card check — fixed in bcc5f8b
 - Where: `RestoreProjectUseCase`.
 - Background: two experiences on the same Box must never share a start card, otherwise the Box can't tell which one a
   visitor picked. The check ignores deleted experiences.
@@ -35,7 +35,7 @@ input that ends in a 500.
   allowed because P1 is deleted. P1 is restored. Box 7 now has two experiences with the RED start card.
 - Fix: on restore, run the same start-card check as assign, and refuse the restore (or unassign it from that Box).
 
-### 1.3 After a reconnect, the CMS shows a playing Box as playing nothing — fixed (uncommitted, 2026-12-09)
+### 1.3 After a reconnect, the CMS shows a playing Box as playing nothing — fixed in bcc5f8b
 - Where: `Connections.relayState` (around line 104), with `BoxPresenceUseCase.markOnline/markOffline`.
 - What happens: going offline or online clears the Box's current project and scene in the database. The server only
   writes what the Box plays when it differs from the last state it got, and it keeps that last state across a
@@ -43,7 +43,7 @@ input that ends in a 500.
 - Result: the CMS shows the Box online but playing nothing, until the scene changes (minutes, during a long video).
 - Fix: forget the stored state when the Box disconnects, or always write the first state after login.
 
-### 1.4 Orders and card sets accept card designs that the card rules reject — fixed (uncommitted, 2026-12-09)
+### 1.4 Orders and card sets accept card designs that the card rules reject — fixed in bcc5f8b
 - Where: `CardDesignRules` (the PRINTED_IMAGE and THREE_D_PRINTED_OBJECT branches).
 - What happens: a printed image's URL or a 3D object's model reference must never be a colour name or an action role
   name (`ScanObjectRules.requireType`). Orders and sets only check "not blank, at most 255 characters".
@@ -55,7 +55,7 @@ input that ends in a 500.
 
 ## 2. Errors that end in a 500 instead of a 4xx
 
-### 2.1 No handler for database constraint errors — open
+### 2.1 No handler for database constraint errors — fixed (uncommitted, 2026-12-09)
 `GlobalExceptionHandler` has no handler for `DataIntegrityViolationException` (the database refusing a row because of
 a unique or foreign key constraint). The app checks first and saves after, so when two requests arrive at the same
 moment both pass the check and the second save fails with a 500. Cases found:
@@ -67,20 +67,20 @@ moment both pass the check and the second save fails with a 500. Cases found:
 Fix: one handler that answers 409 with a clear code. Optionally map the known constraint names to the existing codes
 (`uk_scan_objects_rfid_tag` → `DUPLICATE_RFID_TAG`).
 
-### 2.2 A very long numeric key gives a 500 — open
+### 2.2 A very long numeric key gives a 500 — fixed (uncommitted, 2026-12-09)
 - Where: `ExperienceDocumentValidator.java:45` (`KEY_PATTERN` has no length limit), `:600` and
   `SaveExperienceUseCase.java:330-335` (`Integer.parseInt`).
 - Scenario: `sceneKey: "99999999999"` → `NumberFormatException` → 500. `"2147483647"` passes but then overflows the
   key counter.
 - Fix: limit keys to 9 digits in `KEY_PATTERN`.
 
-### 2.3 Malformed experience documents give a 500 — open
+### 2.3 Malformed experience documents give a 500 — fixed (uncommitted, 2026-12-09)
 - A scene name over 255 characters: `ExperienceWriteRequest` has `@NotBlank` but no `@Size(max = 255)`, and the column
   is `VARCHAR(255)`.
 - A null element in a list (`scenes: [null]`, `variables: [null]`, `blocks: [null]`, `rules: [null]`): the lists are
   `@NotNull List<X>`, not `List<@NotNull X>`, so `toDocument()` throws a `NullPointerException`.
 
-### 2.4 No limit on the number of card ids sent to a collection — open
+### 2.4 No limit on the number of card ids sent to a collection — fixed (uncommitted, 2026-12-09)
 - Where: `CollectionController` request records, `CollectionRules.requireOwnCards`.
 - Scenario: more than ~65,000 ids → one `IN (...)` query over PostgreSQL's parameter limit → 500.
 - Fix: `@Size(max = ...)`, for example 1000 like orders.
