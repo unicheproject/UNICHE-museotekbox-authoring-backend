@@ -105,6 +105,10 @@ class OrderUseCasesTest {
         assertThatThrownBy(() -> place.execute(orgId, null, List.of())).isInstanceOf(InvalidOrderException.class);
         assertThatThrownBy(() -> place.execute(orgId, null, List.of(new CardDesignInput("COLOURED_CARD", "x", 1, null, null, null))))
                 .isInstanceOf(InvalidOrderException.class).hasMessageContaining("Item 1 needs a colour");
+        assertThatThrownBy(() -> place.execute(orgId, null, List.of(new CardDesignInput("PRINTED_IMAGE", "x", 1, null, "red", null))))
+                .isInstanceOf(InvalidOrderException.class).hasMessageContaining("Item 1").hasMessageContaining("colour");
+        assertThatThrownBy(() -> place.execute(orgId, null, List.of(new CardDesignInput("THREE_D_PRINTED_OBJECT", "x", 1, null, null, "A"))))
+                .isInstanceOf(InvalidOrderException.class).hasMessageContaining("Item 1").hasMessageContaining("action role");
         assertThatThrownBy(() -> place.execute(orgId, "x".repeat(1001), List.of(RED)))
                 .isInstanceOf(InvalidOrderException.class).hasMessageContaining("note");
         verify(orderRepository, never()).save(any());
@@ -302,6 +306,7 @@ class OrderUseCasesTest {
         bad.add(List.of(List.of("R1", " "), List.of("O1")));              // blank
         bad.add(List.of(List.of("R1", "x".repeat(256)), List.of("O1")));  // too long
         bad.add(List.of(List.of("R1", "R2"), List.of("R1")));             // sent twice
+        bad.add(List.of(List.of("R1", " R1 "), List.of("O1")));           // the same tag once trimmed
         List<List<String>> nullLine = new ArrayList<>();
         nullLine.add(List.of("R1", "R2"));
         nullLine.add(null);
@@ -313,6 +318,18 @@ class OrderUseCasesTest {
         verify(scanObjectRepository, never()).saveAll(anyList());
         verifyNoInteractions(collectionRepository, events);
         assertThat(order.getStatus()).isEqualTo(CardOrderStatus.PENDING);
+    }
+
+    @Test
+    void fulfil_trimsTheTags() {
+        CardOrder order = stored(orgId, CardOrderStatus.PENDING);
+        order.addItem(CardOrderItem.of(design(CardKind.COLOURED_CARD, "Red card"), 2));
+        List<ScanObject> savedCards = givenCardsGetIds();
+        when(collectionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        fulfil.execute(12L, List.of(List.of(" R1", "R2 ")));
+
+        assertThat(savedCards).extracting(ScanObject::getRfidTag).containsExactly("R1", "R2");
     }
 
     @Test

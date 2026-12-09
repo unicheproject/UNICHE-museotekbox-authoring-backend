@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
-    // Row lock until the transaction ends: two publishes of the same experience run one after the other.
+    // Row lock until the transaction ends: two saves or publishes of the same experience run one after the other.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Project p where p.id = :id")
     Optional<Project> findByIdForUpdate(@Param("id") UUID id);

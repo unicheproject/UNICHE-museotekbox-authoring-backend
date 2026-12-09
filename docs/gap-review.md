@@ -1,0 +1,184 @@
+# Gap review
+
+Date: 2026-12-09. Code reviewed: `main` at `cf23517`, plus the uncommitted RFID tag change (blank tag = no tag, tags
+trimmed). Full test suite at that point: 694 tests, all green.
+
+What this is: a read-only review of the whole backend, looking for bugs, missing checks, errors that end in a 500
+instead of a clear 4xx, and behaviour that doesn't match the docs. Five areas: security, Box sync and devices,
+experiences and publishing, orders/cards/media, and the changes since the last push. Every finding below was checked
+against the code. Nothing was changed during the review.
+
+Status values: **open**, **fixed** (with commit), **decided** (with the decision), **won't fix** (with the reason).
+
+Overall: the code is in good shape. Every endpoint has its access check, validation is thorough, media storage is
+safe, and the tests are dense. Most gaps are about two requests arriving at the same moment (a race), and unusual
+input that ends in a 500.
+
+---
+
+## 1. Real bugs
+
+### 1.1 Two saves with the same If-Match can both succeed — fixed (uncommitted, 2026-12-09)
+- Where: `SaveExperienceUseCase.java:95`.
+- What happens: save reads the project's `docVersion` and compares it with the `If-Match` header, but without a row
+  lock, and `Project` has no `@Version` column. Two saves sent at the same moment (two tabs, or a double-click) both
+  pass the check.
+- Result: both get 200 with the same ETag, and the stored experience is a mix of the two documents. If a publish runs
+  between the two saves, the next publish sees "unchanged" and does nothing, so the Boxes keep playing an older copy.
+- Fix: load the project with the existing `findByIdForUpdate` (a row lock), as publish already does.
+
+### 1.2 Restoring a deleted experience skips the start-card check — fixed (uncommitted, 2026-12-09)
+- Where: `RestoreProjectUseCase`.
+- Background: two experiences on the same Box must never share a start card, otherwise the Box can't tell which one a
+  visitor picked. The check ignores deleted experiences.
+- Scenario: experience P1 (start card RED) is on Box 7 and gets deleted. P2, also RED, is assigned to Box 7, which is
+  allowed because P1 is deleted. P1 is restored. Box 7 now has two experiences with the RED start card.
+- Fix: on restore, run the same start-card check as assign, and refuse the restore (or unassign it from that Box).
+
+### 1.3 After a reconnect, the CMS shows a playing Box as playing nothing — fixed (uncommitted, 2026-12-09)
+- Where: `Connections.relayState` (around line 104), with `BoxPresenceUseCase.markOnline/markOffline`.
+- What happens: going offline or online clears the Box's current project and scene in the database. The server only
+  writes what the Box plays when it differs from the last state it got, and it keeps that last state across a
+  reconnect. The Box sends the same state again after reconnecting, so nothing is written.
+- Result: the CMS shows the Box online but playing nothing, until the scene changes (minutes, during a long video).
+- Fix: forget the stored state when the Box disconnects, or always write the first state after login.
+
+### 1.4 Orders and card sets accept card designs that the card rules reject — fixed (uncommitted, 2026-12-09)
+- Where: `CardDesignRules` (the PRINTED_IMAGE and THREE_D_PRINTED_OBJECT branches).
+- What happens: a printed image's URL or a 3D object's model reference must never be a colour name or an action role
+  name (`ScanObjectRules.requireType`). Orders and sets only check "not blank, at most 255 characters".
+- Scenario: an order line `{kind: PRINTED_IMAGE, imageUrl: "red"}` is fulfilled. The new card can't be edited
+  (`PUT` returns 400 even with its own values) and no experience can use it.
+- Fix: run `ScanObjectRules.requireType` on imageUrl and modelRef in `CardDesignRules`.
+
+---
+
+## 2. Errors that end in a 500 instead of a 4xx
+
+### 2.1 No handler for database constraint errors — open
+`GlobalExceptionHandler` has no handler for `DataIntegrityViolationException` (the database refusing a row because of
+a unique or foreign key constraint). The app checks first and saves after, so when two requests arrive at the same
+moment both pass the check and the second save fails with a 500. Cases found:
+- the same RFID tag saved twice (scan object create/update, or fulfil);
+- the same collection name or card set name created twice. During fulfil this rolls back the whole fulfilment;
+- assigning the same experience to a Box twice (a double-click);
+- the same new scene key in two saves (see 1.1).
+
+Fix: one handler that answers 409 with a clear code. Optionally map the known constraint names to the existing codes
+(`uk_scan_objects_rfid_tag` → `DUPLICATE_RFID_TAG`).
+
+### 2.2 A very long numeric key gives a 500 — open
+- Where: `ExperienceDocumentValidator.java:45` (`KEY_PATTERN` has no length limit), `:600` and
+  `SaveExperienceUseCase.java:330-335` (`Integer.parseInt`).
+- Scenario: `sceneKey: "99999999999"` → `NumberFormatException` → 500. `"2147483647"` passes but then overflows the
+  key counter.
+- Fix: limit keys to 9 digits in `KEY_PATTERN`.
+
+### 2.3 Malformed experience documents give a 500 — open
+- A scene name over 255 characters: `ExperienceWriteRequest` has `@NotBlank` but no `@Size(max = 255)`, and the column
+  is `VARCHAR(255)`.
+- A null element in a list (`scenes: [null]`, `variables: [null]`, `blocks: [null]`, `rules: [null]`): the lists are
+  `@NotNull List<X>`, not `List<@NotNull X>`, so `toDocument()` throws a `NullPointerException`.
+
+### 2.4 No limit on the number of card ids sent to a collection — open
+- Where: `CollectionController` request records, `CollectionRules.requireOwnCards`.
+- Scenario: more than ~65,000 ids → one `IN (...)` query over PostgreSQL's parameter limit → 500.
+- Fix: `@Size(max = ...)`, for example 1000 like orders.
+
+---
+
+## 3. Decisions needed
+
+### 3.1 Who may change cards — open
+Any member of an organisation can create, change and delete scan objects (`requireAccess`), and each change reaches
+running Boxes at once. Publishing, by contrast, is managers only, so that live Boxes only change when a manager
+decides. A curator deleting the EXIT card or turning a RED card GREEN changes visits happening right now.
+`CLAUDE.md` describes `requireAccess` as the read check, but scan objects, collections and media use it for writes.
+Suggestion: card writes manager-only; collections and media stay open to members (collections never reach a Box,
+media delete is already refused while anything uses the file). Write the rule into `CLAUDE.md` either way.
+
+### 3.2 Is a SCREEN block's file optional? — open
+`BlockRepository.findMediaBlockKeysWithoutMedia` treats a SCREEN block without a file as a gap, so publish returns
+422. `BlockType` and `docs/experience-api-flow.md` say the file is optional; `docs/frontend-published-experiences.md`
+lists it as a gap. Example: a question screen with text answers only can't be published.
+
+### 3.3 Duplicate positions — open
+Two rules (or scenes, or blocks) with the same `position` are accepted. The validator checks them in the document's
+order, but the database returns them ordered by position only, with no tie-breaker, so the published order can differ.
+The Box runs only the first matching rule, so a different order can change which rule runs. Options: reject duplicate
+positions, or sort by position then key everywhere.
+
+### 3.4 RFID tag letter case — open, needs the Box team
+Tags are compared exactly, so `04a2b9c1` and `04A2B9C1` are two different cards. The Box matches scanned tags against
+the synced list itself. Question for the Box team: what format does the reader report? If it is always upper-case hex,
+convert tags to upper case in `ScanObjectRules.normaliseRfidTag`.
+
+---
+
+## 4. Smaller items
+
+| # | Item | Where | Status |
+|---|------|-------|--------|
+| 4.1 | Scenes nobody can reach (no GO_TO / GO_TO_RANDOM leads there) publish without any notice. Fits as a non-blocking warning. | `PublishWarnings` | open |
+| 4.2 | A start card on a scene that isn't the start scene is accepted and stored, and can cause a confusing "no tagged card" warning. Reject it, or ignore it unless the scene is the start scene. | `ExperienceDocumentValidator`, `SaveExperienceUseCase.upsertScene` | open |
+| 4.3 | Renaming a Box doesn't tell the Box or its display, so they show the old name until the next sync. One line: publish `BoxesNeedSyncEvent`. | `UpdateBoxUseCase.java:35` | open |
+| 4.4 | A card set can hold more cards than an order allows (1000), so it can never be ordered. Check the total when a set is saved. | `CardSetRules.requireItems` | open |
+| 4.5 | A failed media upload (disk full) leaves a partial file on disk with no row pointing at it. `Files.deleteIfExists(target)` in the catch block. | `LocalDiskMediaStorage.store` | open |
+| 4.6 | 8 queries are `@Transactional(readOnly = true)`, against `CLAUDE.md` §12: they hold a database connection while waiting for Catalogue. If Catalogue is slow, the connection pool can run dry. | `Get/ListCollection(s)Query`, `Get/ListOrgOrder(s)Query`, `GetOrderQuery`, `ListAllOrdersQuery`, `Get/ListCardSet(s)Query` | open |
+| 4.7 | Renaming a project in Catalogue doesn't reach the Boxes: republish sees the same `docVersion` and does nothing. Not checked where the device shows the name. | `PublishExperienceUseCase.java:91` | open (suspected) |
+| 4.8 | Two assigns at the same moment of different experiences with the same start card can both pass the check. Lock the Box row in assign. | `AssignProjectToBoxUseCase.java:70-79` | open (suspected) |
+| 4.9 | A Box closing and logging in again at the same moment can end up marked OFFLINE while connected. Small window. | `Connections.addBox/removeBox` | open (suspected, low) |
+| 4.10 | A websocket that closes while its login is being checked can stay registered as connected. | `DeviceSocketHandler.java:173-188` | open (suspected, low) |
+| 4.11 | The "rule never runs" publish check only catches exact condition subsets (`correct GTE 2` before `correct GTE 3` is not caught). Deliberate: it never blocks a rule wrongly. | `ExperienceGaps` | won't fix |
+
+---
+
+## 5. Missing tests
+
+- Fulfil with no request body → 400 (`OrderControllersTest`).
+- ~~Restore with a start card already used on the Box (`RestoreProjectUseCaseTest`)~~: added with 1.2.
+- ~~A Box reconnecting with the same state (`BoxSocketHandlerTest`)~~: added with 1.3.
+- No web-level test for `ExperienceController` (If-Match, 409 with the current document, 400): covered only
+  indirectly.
+- A SCREEN block without a file (`GapQueriesTest`), once 3.2 is decided.
+
+---
+
+## 6. Stale docs
+
+- `CLAUDE.md:229-230` (§12 open points) says card edits don't send `sync.required` yet. They do
+  (`Connections.onCardsChanged`).
+- `docs/box-device-api.md` "Errors" says every error before login closes with 1008. An unexpected server error closes
+  with 1011, which is right (the Box should retry); only the doc is wrong.
+- `DeleteCardSetUseCase` and `DeleteCollectionUseCase` Javadocs say nothing points at a set or collection. Orders do
+  (`card_orders.set_id`, `card_orders.collection_id`, both set to empty on delete, which is fine).
+
+---
+
+## 7. Checked and fine
+
+- **Security:** every org- or project-scoped use case calls its access guard first; every lookup by id includes the org
+  or project; collections accept only the org's own cards and experiences only the org's own media; device paths
+  (`/box/**`, `/display/**`, `/ws/**`) have their own security, so user and device tokens don't cross over; revoking a
+  display or replacing a Box key closes the socket after commit; display media links are signed (constant-time check,
+  expiry, session re-checked); Swagger is off by default; actuator exposes only `health` and `info`.
+- **Box sync:** only the latest published copy is sent, deleted experiences are left out, untagged and DRAFT cards are
+  left out, media is limited to files the Box plays; publish, assign, unassign, delete, restore and card changes all
+  trigger a sync; a replaced connection can't speak for the Box.
+- **Experiences:** scene targets must exist, GO_TO_RANDOM needs two or more different scenes, keys are unique and
+  checked against the project counter, variables and conditions are type-checked, exactly one start scene, media must
+  belong to the org and be the right kind; publish takes a row lock and checks gaps and start cards.
+- **Orders:** fulfil locks the order row, checks tag counts, duplicates (after trimming) and existing tags in one query,
+  and saves everything in one transaction; cancel uses the same lock.
+- **Media:** server-made file names, extension from a fixed list, paths kept inside the upload folder, type, size and
+  first bytes checked before writing, delete refused while anything uses the file.
+- **Deletes:** deleting a card removes it from collections; deleting a set or collection empties the link on orders.
+
+---
+
+## Suggested order
+
+1. **Batch A:** 1.1, 2.1, 2.2, 2.3 (save lock, constraint error handler, input limits). Small and safe; covers most of
+   the real risk.
+2. **Batch B:** 1.2, 1.3, 1.4.
+3. Decisions 3.1 to 3.3, then section 4.

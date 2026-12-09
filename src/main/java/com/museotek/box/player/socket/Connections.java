@@ -82,6 +82,9 @@ class Connections {
             });
         }
         presence.markOnline(boxId);
+        // markOnline cleared what the Box plays in the database, so the Box's next state must be written down even
+        // when it's the same as before the reconnect.
+        states.remove(boxId);
         connection.send(DeviceMessages.DISPLAY_PRESENCE, DeviceMessages.displayPresence(displays.containsKey(boxId)));
         sendToDisplay(boxId, DeviceMessages.BOX_PRESENCE, DeviceMessages.boxPresence(true));
     }

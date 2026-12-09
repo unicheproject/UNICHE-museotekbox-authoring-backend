@@ -161,7 +161,7 @@ class SaveExperienceUseCaseTest {
     void staleVersion_throwsWithoutTouchingSceneBlockOrRuleRepositories() {
         Project project = project(5, 1, 1, 1);
         when(projectAccessGuard.requireAccess(projectId)).thenReturn(catalogueProject());
-        when(projectRepository.findById(projectId)).thenReturn(Optional.of(project));
+        when(projectRepository.findByIdForUpdate(projectId)).thenReturn(Optional.of(project));
 
         ExperienceDocument document = document(List.of());
 
@@ -404,7 +404,7 @@ class SaveExperienceUseCaseTest {
 
     private void stubExistingRows(Project project, List<Scene> scenes, List<Block> blocks, List<Rule> rules) {
         when(projectAccessGuard.requireAccess(projectId)).thenReturn(catalogueProject());
-        when(projectRepository.findById(projectId)).thenReturn(Optional.of(project));
+        when(projectRepository.findByIdForUpdate(projectId)).thenReturn(Optional.of(project));
         when(sceneRepository.findByProjectIdOrderByPositionAsc(projectId)).thenReturn(scenes);
         when(blockRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(blocks);
         when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(rules);

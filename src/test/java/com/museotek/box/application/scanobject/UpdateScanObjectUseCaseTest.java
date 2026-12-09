@@ -45,6 +45,17 @@ class UpdateScanObjectUseCaseTest {
     }
 
     @Test
+    void aBlankRfidTag_removesTheTag() {
+        ScanObject card = stored(CardKind.COLOURED_CARD, "RED", "TAG-1");
+        when(scanObjectRepository.save(any(ScanObject.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScanObject result = useCase.execute(orgId, 1L, "COLOURED_CARD", "RED", "");
+
+        assertThat(result).isSameAs(card);
+        assertThat(result.getRfidTag()).isNull();
+    }
+
+    @Test
     void keepingItsOwnRfidTag_isFine() {
         ScanObject card = stored(CardKind.COLOURED_CARD, "RED", "TAG-1");
         when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.of(card));

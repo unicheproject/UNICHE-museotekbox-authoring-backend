@@ -57,6 +57,27 @@ class CreateScanObjectUseCaseTest {
     }
 
     @Test
+    void aBlankRfidTag_isStoredAsNoTag() {
+        when(scanObjectRepository.save(any(ScanObject.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScanObject result = useCase.execute(orgId, "COLOURED_CARD", "RED", "  ");
+
+        assertThat(result.getRfidTag()).isNull();
+        verify(scanObjectRepository, never()).findByRfidTag(any());
+    }
+
+    @Test
+    void theRfidTag_isTrimmed_beforeTheDuplicateCheck() {
+        when(scanObjectRepository.findByRfidTag("TAG-1")).thenReturn(Optional.empty());
+        when(scanObjectRepository.save(any(ScanObject.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ScanObject result = useCase.execute(orgId, "COLOURED_CARD", "RED", " TAG-1 ");
+
+        assertThat(result.getRfidTag()).isEqualTo("TAG-1");
+        verify(scanObjectRepository).findByRfidTag("TAG-1");
+    }
+
+    @Test
     void aTypeThatDoesNotFitTheKind_savesNothing() {
         assertThatThrownBy(() -> useCase.execute(orgId, "PRINTED_IMAGE", "RED", null))
                 .isInstanceOf(InvalidScanObjectException.class);

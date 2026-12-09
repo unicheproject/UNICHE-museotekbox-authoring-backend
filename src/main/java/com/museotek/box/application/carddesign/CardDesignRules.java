@@ -1,8 +1,10 @@
 package com.museotek.box.application.carddesign;
 
+import com.museotek.box.application.scanobject.ScanObjectRules;
 import com.museotek.box.domain.carddesign.CardDesign;
 import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.scanobject.CardColour;
+import com.museotek.box.domain.scanobject.InvalidScanObjectException;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -66,16 +68,28 @@ public final class CardDesignRules {
                     throw invalid.apply(where + ": a printed image has only an imageUrl");
                 }
                 design.setImageUrl(text(input.imageUrl(), where + " needs an imageUrl", where + ": imageUrl", invalid));
+                requireCardType(CardKind.PRINTED_IMAGE, design.getImageUrl(), where, invalid);
             }
             case THREE_D_PRINTED_OBJECT -> {
                 if (hasColour || hasImage) {
                     throw invalid.apply(where + ": a 3D-printed object has only a modelRef");
                 }
                 design.setModelRef(text(input.modelRef(), where + " needs a modelRef", where + ": modelRef", invalid));
+                requireCardType(CardKind.THREE_D_PRINTED_OBJECT, design.getModelRef(), where, invalid);
             }
             case ACTION_ROLE, DRAFT -> throw new IllegalStateException("kind() lets orderable kinds only through");
         }
         return new CardDesignLine(design, input.quantity());
+    }
+
+    // The same rule as a card's own type (never a colour or an action role name), so every fulfilled card is one
+    // that can be edited and used in an experience.
+    private static void requireCardType(CardKind kind, String value, String where, Function<String, RuntimeException> invalid) {
+        try {
+            ScanObjectRules.requireType(kind, value);
+        } catch (InvalidScanObjectException e) {
+            throw invalid.apply(where + ": " + e.getMessage());
+        }
     }
 
     private static CardKind kind(String kind, String where, Function<String, RuntimeException> invalid) {

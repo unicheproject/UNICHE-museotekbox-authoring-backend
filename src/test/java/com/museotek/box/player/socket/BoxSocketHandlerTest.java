@@ -288,6 +288,18 @@ class BoxSocketHandlerTest {
     }
 
     @Test
+    void afterAReconnect_theSameStateIsWrittenDownAgain() {
+        FakeSession first = box();
+        state(first, "PLAYING", 12);
+        boxes.afterConnectionClosed(first, CloseStatus.GOING_AWAY);
+
+        FakeSession second = box();
+        state(second, "PLAYING", 12);
+
+        verify(presence, times(2)).reportPlaying(7L, PROJECT, "4");
+    }
+
+    @Test
     void theDisplaysReports_goToTheBox() {
         FakeSession box = box();
         FakeSession display = display();

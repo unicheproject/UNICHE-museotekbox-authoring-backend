@@ -36,11 +36,12 @@ public class UpdateScanObjectUseCase {
                 .orElseThrow(() -> new ScanObjectNotFoundException("No scan object " + scanObjectId + " for org " + orgId));
         CardKind validKind = ScanObjectRules.requireKind(kind);
         String validType = ScanObjectRules.requireType(validKind, type);
-        scanObjectSupport.ensureRfidTagAvailable(rfidTag, scanObjectId);
+        String validRfidTag = ScanObjectRules.normaliseRfidTag(rfidTag);
+        scanObjectSupport.ensureRfidTagAvailable(validRfidTag, scanObjectId);
 
         scanObject.setKind(validKind);
         scanObject.setType(validType);
-        scanObject.setRfidTag(rfidTag);
+        scanObject.setRfidTag(validRfidTag);
         ScanObject saved = scanObjectRepository.save(scanObject);
         events.publishEvent(new CardsChangedEvent(orgId));
         return saved;

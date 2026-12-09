@@ -92,7 +92,9 @@ public class SaveExperienceUseCase {
         CatalogueProjectDto catalogueProject = projectAccessGuard.requireAccess(projectId);
         UUID orgId = UUID.fromString(catalogueProject.orgId());
 
-        Project project = projectRepository.findById(projectId).orElseThrow();
+        // Row lock until the save commits: two saves with the same If-Match run one after the other, so the second
+        // sees the first's new version and gets 409 instead of both passing and mixing their documents.
+        Project project = projectRepository.findByIdForUpdate(projectId).orElseThrow();
         if (project.getDocVersion() != ifMatchVersion) {
             throw new StaleExperienceVersionException(projectId, ifMatchVersion, project.getDocVersion());
         }

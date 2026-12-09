@@ -2,6 +2,7 @@ package com.museotek.box.application.order;
 
 import com.museotek.box.application.authorization.PlatformAdminGuard;
 import com.museotek.box.application.scanobject.CardsChangedEvent;
+import com.museotek.box.application.scanobject.ScanObjectRules;
 import com.museotek.box.domain.carddesign.CardDesign;
 import com.museotek.box.domain.collection.ScanObjectCollection;
 import com.museotek.box.domain.order.CardOrder;
@@ -73,12 +74,13 @@ public class FulfilOrderUseCase {
             throw new OrderNotPendingException("Order " + orderId + " is " + order.getStatus() + " and can't be fulfilled");
         }
 
-        requireTagsMatch(order, rfidTagsPerLine);
+        List<List<String>> tagsPerLine = trimmed(rfidTagsPerLine);
+        requireTagsMatch(order, tagsPerLine);
 
         List<ScanObject> cards = new ArrayList<>();
         List<CardOrderItem> items = order.getItems();
         for (int line = 0; line < items.size(); line++) {
-            for (String rfidTag : rfidTagsPerLine.get(line)) {
+            for (String rfidTag : tagsPerLine.get(line)) {
                 cards.add(card(order, items.get(line).getDesign(), rfidTag));
             }
         }
@@ -105,6 +107,26 @@ public class FulfilOrderUseCase {
     }
 
     // One list per line, one tag per card, every tag new. Line numbers in messages count from 1, as the admin sees them.
+    // Same tag rules as a hand-made scan object: blank becomes null (and is then rejected), the rest is trimmed.
+    private static List<List<String>> trimmed(List<List<String>> rfidTagsPerLine) {
+        if (rfidTagsPerLine == null) {
+            return null;
+        }
+        List<List<String>> result = new ArrayList<>();
+        for (List<String> tags : rfidTagsPerLine) {
+            if (tags == null) {
+                result.add(null);
+                continue;
+            }
+            List<String> line = new ArrayList<>();
+            for (String tag : tags) {
+                line.add(ScanObjectRules.normaliseRfidTag(tag));
+            }
+            result.add(line);
+        }
+        return result;
+    }
+
     private void requireTagsMatch(CardOrder order, List<List<String>> rfidTagsPerLine) {
         List<CardOrderItem> items = order.getItems();
         if (rfidTagsPerLine == null || rfidTagsPerLine.size() != items.size()) {

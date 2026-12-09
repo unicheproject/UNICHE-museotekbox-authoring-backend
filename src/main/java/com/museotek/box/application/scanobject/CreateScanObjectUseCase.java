@@ -30,13 +30,14 @@ public class CreateScanObjectUseCase {
         orgAccessGuard.requireAccess(orgId);
         CardKind validKind = ScanObjectRules.requireKind(kind);
         String validType = ScanObjectRules.requireType(validKind, type);
-        scanObjectSupport.ensureRfidTagAvailable(rfidTag, null);
+        String validRfidTag = ScanObjectRules.normaliseRfidTag(rfidTag);
+        scanObjectSupport.ensureRfidTagAvailable(validRfidTag, null);
 
         ScanObject scanObject = new ScanObject();
         scanObject.setOrgId(orgId);
         scanObject.setKind(validKind);
         scanObject.setType(validType);
-        scanObject.setRfidTag(rfidTag);
+        scanObject.setRfidTag(validRfidTag);
         ScanObject saved = scanObjectRepository.save(scanObject);
         events.publishEvent(new CardsChangedEvent(orgId));
         return saved;

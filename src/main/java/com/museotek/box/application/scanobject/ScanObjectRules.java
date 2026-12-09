@@ -107,6 +107,17 @@ public final class ScanObjectRules {
         };
     }
 
+    /**
+     * A blank RFID tag means no tag: it becomes null, so the card counts as untagged and never reaches the Box.
+     * Any other tag is trimmed, so " TAG-1" and "TAG-1" are the same tag.
+     */
+    public static String normaliseRfidTag(String rfidTag) {
+        if (rfidTag == null || rfidTag.isBlank()) {
+            return null;
+        }
+        return rfidTag.trim();
+    }
+
     private static ActionRole actionRole(String value) {
         try {
             return ActionRole.valueOf(value.toUpperCase(Locale.ROOT));
