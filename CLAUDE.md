@@ -200,6 +200,12 @@ disagree, this file wins and the document is fixed.
   app. Why: few museums, one deploy, no copies; the boundary keeps a later split possible.
 - 2026-11-18 Connections and snapshots live in memory, one Box and one display connection per Box (newest wins);
   visit reports deferred until someone asks for statistics. Why: a restart only means the devices reconnect.
+- 2026-12-09 Experience save locks the project row (`findByIdForUpdate`), like publish. Why: without it two saves
+  with the same If-Match both passed and mixed their documents.
+- 2026-12-09 A unique or foreign key violation (two requests at the same moment) is a 409: the duplicate check's own
+  code for known constraints (`GlobalExceptionHandler.CODE_BY_CONSTRAINT`), `CONCURRENT_CHANGE` otherwise; any other
+  database error stays a 500. Why: the checks run before saving, so only a race reaches the database; a new unique
+  constraint with its own check belongs in that map.
 
 **Kept as is from the guidelines audit (2026-10-23, do not "fix" in passing):**
 - Error body stays `ErrorEnvelope`, not RFC 9457 problem details. Why: the format changes together with the frontend
@@ -227,7 +233,8 @@ disagree, this file wins and the document is fixed.
 - Static analysis is not configured. Secret detection runs in CI (gitleaks, `secrets` job in `ci.yml`).
 - Should platform admins be able to edit or delete global templates?
 - Device protocol: see `docs/communication.md` "Still open" (how a key gets onto a Box, a display gone during a
-  video, card edits not yet sending `sync.required`).
+  video).
+- Open findings of the 2026-12-09 gap review: `docs/gap-review.md` (each item has a status).
 
 ## 13. Known gotchas (verified in code, dated)
 - 2026-10-14 `@DataJpaTest` needs `@ActiveProfiles("test")`, otherwise it does not pick up the Testcontainers setup.

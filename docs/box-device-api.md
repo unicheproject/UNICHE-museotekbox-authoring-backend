@@ -1,6 +1,6 @@
 # The Box and the backend
 
-As of 2026-11-23. For the team building the Box. It covers how the Box logs in, downloads its experiences, talks to its
+As of 2026-12-04. For the team building the Box. It covers how the Box logs in, downloads its experiences, talks to its
 display through the backend, and runs an experience.
 
 **Who does what:**
@@ -15,6 +15,25 @@ display through the backend, and runs an experience.
   Box ── REST: download experiences and media ──▶ backend
   Box ◀═════════ websocket /ws/box ═════════════▶ backend ◀═══ websocket ═══▶ display
 ```
+
+## What changed since the 2026-11-23 version
+
+Cards are no longer grouped into **card types** with ids. A card is now described by its **kind** and **type**,
+for example `{ "kind": "COLOURED_CARD", "type": "RED" }`. A rule or start card names a kind and type, and **any**
+card with that kind and type matches it.
+
+| Before | Now |
+|---|---|
+| `GET /box/sync` → `cardTypes` list | removed |
+| `scanObjects`: `{ "rfidTag", "cardTypeId" }` | `{ "rfidTag", "kind", "type" }` |
+| experience `startCardTypeId: 12` | `startCard: { "kind", "type" }` |
+| content `contentSchemaVersion: 1` | `contentSchemaVersion: 2` |
+| scene `initCardTypeId: 12` | scene `startCard: { "kind", "type" }` |
+| `SCAN` trigger `scanObjectTypeId: 31` | `SCAN` trigger `card: { "kind", "type" }` |
+| Exit card = card type with `exit: true` | the card `ACTION_ROLE` / `EXIT` |
+| shared cards = card types with `universal: true` | the `ACTION_ROLE` cards `RIGHT`, `WRONG`, `A`, `B`, `C` |
+
+The websocket messages did not change. Sections 2, 3 and 4 below describe the new format.
 
 ## Addresses
 
@@ -59,21 +78,18 @@ the backend sends `sync.required`.
       "name": "Art out of the box",
       "version": 7,
       "output": "DISPLAY",
-      "startCardTypeId": 12,
+      "startCard": { "kind": "COLOURED_CARD", "type": "RED" },
       "publishedAt": "2026-11-20T09:00:00Z",
-      "content": { "contentSchemaVersion": 1, "output": "DISPLAY", "variables": [], "scenes": [] },
+      "content": { "contentSchemaVersion": 2, "output": "DISPLAY", "variables": [], "scenes": [] },
       "media": [
         { "id": "6f1c2a…", "kind": "AUDIO", "contentType": "audio/mpeg", "size": 482113, "sha256": "e3b0c4…" }
       ]
     }
   ],
-  "cardTypes": [
-    { "id": 12, "name": "Red star", "universal": false, "exit": false },
-    { "id": 30, "name": "Exit", "universal": false, "exit": true },
-    { "id": 31, "name": "Right", "universal": true, "exit": false }
-  ],
   "scanObjects": [
-    { "rfidTag": "04A2B9C1", "cardTypeId": 12 }
+    { "rfidTag": "04A2B9C1", "kind": "COLOURED_CARD", "type": "RED" },
+    { "rfidTag": "04A2B9C2", "kind": "ACTION_ROLE", "type": "EXIT" },
+    { "rfidTag": "04A2B9C3", "kind": "ACTION_ROLE", "type": "RIGHT" }
   ]
 }
 ```
@@ -81,11 +97,24 @@ the backend sends `sync.required`.
 - **`experiences`**: the latest published version of each experience on this Box, with its whole content (section
   3). Replace your stored experiences with this list: one that is no longer listed was unassigned or deleted.
 - **`output`**: `DISPLAY` needs the display; `BOX` runs on the Box alone.
-- **`startCardTypeId`**: the card type that starts this experience.
-- **`scanObjects`**: which RFID tag is which card type. Rules talk about card **types**, never tags: look the tag up
-  here first. A tag not in the list is unknown: ignore it.
-- **`cardTypes`**: `exit: true` is the Exit card; `universal: true` is a card shared by all experiences (Right/Wrong,
-  answer A/B…).
+- **`startCard`**: the kind and type of card that starts this experience. Two experiences on the same Box never
+  share a start card.
+- **`scanObjects`**: what each RFID tag is: its `kind` and `type`. Rules talk about kinds and types, never tags: look
+  the tag up here first. A tag not in the list is unknown: ignore it. Only cards that have a tag are listed.
+
+**Cards.** A card matches a start card or a `SCAN` rule when **both** its `kind` and its `type` are equal to the
+rule's (compare them as text, exactly). The kinds:
+
+| kind | type | |
+|---|---|---|
+| `COLOURED_CARD` | `RED`, `GREEN`, `YELLOW` or `WHITE` | a plain coloured card |
+| `PRINTED_IMAGE` | the image's URL | a card with a printed picture |
+| `THREE_D_PRINTED_OBJECT` | a model reference | a 3D-printed object with a tag |
+| `ACTION_ROLE` | `EXIT`, `RIGHT`, `WRONG`, `A`, `B` or `C` | cards with a fixed meaning, shared by all experiences |
+
+`ACTION_ROLE` / `EXIT` is the Exit card (rule 11 in section 4). The other `ACTION_ROLE` cards (Right, Wrong, answers
+A/B/C) can be used by any experience; what they do depends only on the current scene's rules (rule 12). An
+`ACTION_ROLE` card is never a start card.
 - **`media`** (per experience) lists the files the Box plays itself: `AUDIO` and `BOX_VIDEO` blocks, and a rule's `audio`, `boxVideo`
   and `BOX_AUDIO` sound. Download the ones you don't have yet. Pictures and videos on the display are not in the
   list: the display fetches those from the tool itself. A file no listed experience uses any more can be deleted.
@@ -105,7 +134,7 @@ only their `mediaId`s; the tool gives the display signed links to load them itse
 
 ```json
 {
-  "contentSchemaVersion": 1,
+  "contentSchemaVersion": 2,
   "output": "DISPLAY",
   "variables": [
     { "key": "correct", "kind": "NUMBER", "initial": "0" },
@@ -113,7 +142,8 @@ only their `mediaId`s; the tool gives the display signed links to load them itse
   ],
   "scenes": [
     {
-      "sceneKey": "1", "name": "Welcome", "position": 0, "isStart": true, "initCardTypeId": 12,
+      "sceneKey": "1", "name": "Welcome", "position": 0, "isStart": true,
+      "startCard": { "kind": "COLOURED_CARD", "type": "RED" },
       "blocks": [
         { "blockKey": "1", "type": "TEXT", "position": 0, "content": { "text": "Welcome!" } },
         { "blockKey": "2", "type": "VIDEO", "position": 1, "content": { "mediaId": "6f1c2a…" } }
@@ -121,7 +151,7 @@ only their `mediaId`s; the tool gives the display signed links to load them itse
       "rules": [
         {
           "ruleKey": "1", "position": 0,
-          "trigger": { "type": "SCAN", "scanObjectTypeId": 31, "seconds": null },
+          "trigger": { "type": "SCAN", "card": { "kind": "ACTION_ROLE", "type": "RIGHT" }, "seconds": null },
           "conditions": [ { "type": "VAR_CMP", "variable": "correct", "op": "GTE", "value": "2" } ],
           "effects": [
             { "type": "ADD_NUMBER", "variable": "correct", "amount": 1 },
@@ -152,7 +182,7 @@ All values are text unless shown otherwise. Scenes, blocks and rules come sorted
 
 | type | fires when |
 |---|---|
-| `SCAN` | a card of type `scanObjectTypeId` is placed |
+| `SCAN` | a card with the `kind` and `type` of `card` is placed |
 | `SCAN_OTHER` | a card is placed that no `SCAN` rule of this scene handled |
 | `TIMER_ELAPSED` | `seconds` seconds after entering the scene |
 | `VIDEO_ENDED` | the scene's video ended (reported by the display, see 5) |
@@ -187,7 +217,7 @@ These say how a Box follows an experience. They are a **proposal**: please revie
    `SESSION_STARTED` rules run first, then `SCENE_ENTERED` rules.
 3. **Which rule runs.** For each event, look only at the current scene's rules with that trigger, in order. The
    **first** one whose conditions all hold runs; the others don't. One event runs at most one rule.
-4. **SCAN before SCAN_OTHER.** A card first tries the scene's `SCAN` rules for its type. `SCAN_OTHER` rules run only
+4. **SCAN before SCAN_OTHER.** A card first tries the scene's `SCAN` rules for its kind and type. `SCAN_OTHER` rules run only
    if no `SCAN` rule ran.
 5. **Conditions** are checked once, before the rule's effects run. **Effects** run in their listed order.
 6. **Destinations.** `GO_TO` leaves the scene (stops its timers, video and sounds) and enters the target, running its
@@ -198,10 +228,10 @@ These say how a Box follows an experience. They are a **proposal**: please revie
    it).
 9. **Idle timeout.** No card for 5 minutes ends the visit, so a visitor who walks away doesn't block the Box.
 10. **One experience at a time.** Another experience's start card during a visit is ignored, unless the scene has a
-    rule for that card type. So is the current experience's own start card.
-11. **Exit card** (`exit: true`) ends any visit in any scene, before the scene's rules are looked at. Ignored while
+    rule for that card (same kind and type). So is the current experience's own start card.
+11. **Exit card** (`ACTION_ROLE` / `EXIT`) ends any visit in any scene, before the scene's rules are looked at. Ignored while
     idle.
-12. **Universal cards** (`universal: true`) work in every experience; what they do depends only on the current
+12. **Shared cards** (`ACTION_ROLE` / `RIGHT`, `WRONG`, `A`, `B`, `C`) work in every experience; what they do depends only on the current
     scene's rules.
 13. **Changes during a visit.** If a new version arrives (`sync.required`) while a visit runs, finish the visit on
     the old version and switch afterwards.
@@ -299,7 +329,8 @@ REST errors look like this, with the HTTP status:
 ```
 
 On the websocket an error is a message with `"type": "error"` and the same fields in `payload`. Before login every
-error closes the connection (1008). After login, `MALFORMED_MESSAGE` (for example a `state` without a valid `mode`)
+error closes the connection: with 1008 for a refusal (don't reconnect), or with 1011 for `INTERNAL_ERROR`, an
+unexpected error in the backend (reconnect as after any other close). After login, `MALFORMED_MESSAGE` (for example a `state` without a valid `mode`)
 and `MESSAGE_NOT_ALLOWED` (anything but `state`) only drop that one message.
 
 `requestId` is what to give the backend developer when reporting a problem: it finds the request or connection in

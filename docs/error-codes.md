@@ -46,8 +46,8 @@ the current experience document instead.
   allowed. `details` lists the gaps, e.g. a start scene without a start card, a video block
   without a video, an `ACTION_ROLE` card (`EXIT`, `RIGHT`…) as the start card, or a rule waiting for the
   `ACTION_ROLE` `EXIT` card.
-- `START_CARD_IN_USE` (409): on assign or publish, another experience on the same box already starts with
-  this card (its latest published version).
+- `START_CARD_IN_USE` (409): on assign, publish or restore, another experience on the same box already starts with
+  this card (its latest published version). On restore, nothing is restored.
 - `EXPERIENCE_NOT_PUBLISHED` (404): the experience has never been published (`GET /projects/{id}/published`).
   The same code with 422 when assigning a never-published experience to a box: publish it first.
 - Stale save (409, no `code`): someone else saved the experience after you loaded it. The body is the
@@ -156,4 +156,8 @@ Organisations, projects and permissions are checked with the UNICHE Catalogue. W
 
 ## Anything else
 
+- `CONCURRENT_CHANGE` (409): another request changed the same data at the same moment (for example a double click
+  that assigned the same experience twice). Reload and try again. Two requests taking the same RFID tag, collection
+  name, set name or serial number at the same moment get that check's own code instead (`DUPLICATE_RFID_TAG`,
+  `COLLECTION_NAME_TAKEN`, `SET_NAME_TAKEN`, `DUPLICATE_SERIAL_NUMBER`).
 - `INTERNAL_ERROR` (500): an unexpected error in the backend. Show the `requestId` to the user.

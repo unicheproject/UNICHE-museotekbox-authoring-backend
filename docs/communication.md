@@ -281,5 +281,3 @@ Connections, snapshots and media-link keys live in memory, so only one copy of t
 - **How a key gets onto a Box.** The CMS shows it once; installing it is up to the Box team.
 - **A display gone during a video.** `video.ended` then never arrives, and the Box would wait. The Box could time out
   on its own, or treat `display.presence` with `connected: false` as the video having ended.
-- **Start card colour.** `/display/idle` gives each experience's start card by card type name; card types have no
-  colour of their own.

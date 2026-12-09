@@ -157,6 +157,16 @@ class OrderControllersTest {
     }
 
     @Test
+    void admin_fulfil_withoutABody_is400_andFulfilsNothing() throws Exception {
+        mockMvc.perform(post("/api/v1/orders/{id}/fulfil", 12L))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/v1/orders/{id}/fulfil", 12L).contentType(MediaType.APPLICATION_JSON).content(""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+        verifyNoInteractions(fulfilUseCase);
+    }
+
+    @Test
     void admin_fulfil_notAnAdmin_is403() throws Exception {
         when(fulfilUseCase.execute(eq(12L), any())).thenThrow(new PlatformAdminRequiredException("no"));
 

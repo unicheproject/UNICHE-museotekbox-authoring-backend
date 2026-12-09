@@ -28,7 +28,9 @@ experience, never one panel at a time.
 ## Example first save
 
 A complete body for step 3 on a new project. It can be sent as-is: plain JSON, no
-comments. Keys start at `"1"` because a new project's counters start at 1.
+comments. Keys start at `"1"` because a new project's counters start at 1. A key is a positive whole number of at
+most 9 digits, sent as a string. A scene's name is at most 255 characters, and no list may hold an empty (`null`)
+entry.
 
 ```
 PUT /api/v1/projects/{id}/experience

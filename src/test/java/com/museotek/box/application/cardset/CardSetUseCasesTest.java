@@ -114,6 +114,9 @@ class CardSetUseCasesTest {
         assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", 1, null, null, null)), "needs a colour");
         assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", 1, "PINK", null, null)), "unknown colour PINK");
         assertInvalid("Colours", List.of(new CardDesignInput("COLOURED_CARD", "x", 1, "RED", "a.png", null)), "only a colour");
+        // Same rule as a card's own type: an image URL or model reference is never a colour or action role name.
+        assertInvalid("Colours", List.of(new CardDesignInput("PRINTED_IMAGE", "x", 1, null, "Green", null)), "Item 1: Green is a colour");
+        assertInvalid("Colours", List.of(new CardDesignInput("THREE_D_PRINTED_OBJECT", "x", 1, null, null, "exit")), "Item 1: exit is an action role");
         assertInvalid("Colours", List.of(new CardDesignInput("PRINTED_IMAGE", "x", 1, null, " ", null)), "needs an imageUrl");
         assertInvalid("Colours", List.of(new CardDesignInput("PRINTED_IMAGE", "x", 1, "RED", "a.png", null)), "only an imageUrl");
         assertInvalid("Colours", List.of(new CardDesignInput("THREE_D_PRINTED_OBJECT", "x", 1, null, null, null)), "needs a modelRef");

@@ -87,14 +87,16 @@ start with the same card: the same kind and type, for example both `COLOURED_CAR
 `409 START_CARD_IN_USE`, with a `message` naming the other experience or the Box, when:
 
 - you put an experience on a Box where another one starts with the same card;
-- you publish an experience whose new start card is already used by another experience on one of its Boxes.
+- you publish an experience whose new start card is already used by another experience on one of its Boxes;
+- you restore a deleted experience, and meanwhile another experience with the same start card was put on one of its
+  Boxes. Nothing is restored.
 
 ## Other responses
 
 | Response | When | What the frontend should do |
 |---|---|---|
 | `422 EXPERIENCE_NOT_READY` | publish with gaps | show `details` as the list to fix |
-| `409 START_CARD_IN_USE` | publish or put on a Box | show the `message`; the curator picks another start card |
+| `409 START_CARD_IN_USE` | publish, put on a Box, or restore | show the `message`; the curator picks another start card or takes one experience off the Box |
 | `422 EXPERIENCE_NOT_PUBLISHED` | put on a Box before the first publish | ask to publish first |
 | `404 EXPERIENCE_NOT_PUBLISHED` | `GET /projects/{id}/published` before the first publish | show "not published yet" |
 | `403` | publish, or put on / take off a Box, by someone who isn't a manager | hide these buttons for non-managers |

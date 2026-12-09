@@ -55,7 +55,7 @@ input that ends in a 500.
 
 ## 2. Errors that end in a 500 instead of a 4xx
 
-### 2.1 No handler for database constraint errors — fixed (uncommitted, 2026-12-09)
+### 2.1 No handler for database constraint errors — fixed in 88df566
 `GlobalExceptionHandler` has no handler for `DataIntegrityViolationException` (the database refusing a row because of
 a unique or foreign key constraint). The app checks first and saves after, so when two requests arrive at the same
 moment both pass the check and the second save fails with a 500. Cases found:
@@ -67,20 +67,20 @@ moment both pass the check and the second save fails with a 500. Cases found:
 Fix: one handler that answers 409 with a clear code. Optionally map the known constraint names to the existing codes
 (`uk_scan_objects_rfid_tag` → `DUPLICATE_RFID_TAG`).
 
-### 2.2 A very long numeric key gives a 500 — fixed (uncommitted, 2026-12-09)
+### 2.2 A very long numeric key gives a 500 — fixed in 88df566
 - Where: `ExperienceDocumentValidator.java:45` (`KEY_PATTERN` has no length limit), `:600` and
   `SaveExperienceUseCase.java:330-335` (`Integer.parseInt`).
 - Scenario: `sceneKey: "99999999999"` → `NumberFormatException` → 500. `"2147483647"` passes but then overflows the
   key counter.
 - Fix: limit keys to 9 digits in `KEY_PATTERN`.
 
-### 2.3 Malformed experience documents give a 500 — fixed (uncommitted, 2026-12-09)
+### 2.3 Malformed experience documents give a 500 — fixed in 88df566
 - A scene name over 255 characters: `ExperienceWriteRequest` has `@NotBlank` but no `@Size(max = 255)`, and the column
   is `VARCHAR(255)`.
 - A null element in a list (`scenes: [null]`, `variables: [null]`, `blocks: [null]`, `rules: [null]`): the lists are
   `@NotNull List<X>`, not `List<@NotNull X>`, so `toDocument()` throws a `NullPointerException`.
 
-### 2.4 No limit on the number of card ids sent to a collection — fixed (uncommitted, 2026-12-09)
+### 2.4 No limit on the number of card ids sent to a collection — fixed in 88df566
 - Where: `CollectionController` request records, `CollectionRules.requireOwnCards`.
 - Scenario: more than ~65,000 ids → one `IN (...)` query over PostgreSQL's parameter limit → 500.
 - Fix: `@Size(max = ...)`, for example 1000 like orders.
@@ -135,11 +135,11 @@ convert tags to upper case in `ScanObjectRules.normaliseRfidTag`.
 
 ## 5. Missing tests
 
-- Fulfil with no request body → 400 (`OrderControllersTest`).
+- ~~Fulfil with no request body → 400 (`OrderControllersTest`)~~: added (uncommitted, 2026-12-09).
 - ~~Restore with a start card already used on the Box (`RestoreProjectUseCaseTest`)~~: added with 1.2.
 - ~~A Box reconnecting with the same state (`BoxSocketHandlerTest`)~~: added with 1.3.
-- No web-level test for `ExperienceController` (If-Match, 409 with the current document, 400): covered only
-  indirectly.
+- ~~No web-level test for `ExperienceController` (If-Match, 409 with the current document, 400)~~: added as
+  `ExperienceControllerTest` (uncommitted, 2026-12-09).
 - A SCREEN block without a file (`GapQueriesTest`), once 3.2 is decided.
 
 ---
@@ -147,9 +147,11 @@ convert tags to upper case in `ScanObjectRules.normaliseRfidTag`.
 ## 6. Stale docs
 
 - `CLAUDE.md:229-230` (§12 open points) says card edits don't send `sync.required` yet. They do
-  (`Connections.onCardsChanged`).
+  (`Connections.onCardsChanged`). — fixed (uncommitted, 2026-12-09)
 - `docs/box-device-api.md` "Errors" says every error before login closes with 1008. An unexpected server error closes
-  with 1011, which is right (the Box should retry); only the doc is wrong.
+  with 1011, which is right (the Box should retry); only the doc is wrong. — fixed (uncommitted, 2026-12-09)
+- `docs/communication.md` "Still open" asked how the idle screen shows a start card's colour. Settled since cards are
+  a kind and a type (the colour is the type). — removed (uncommitted, 2026-12-09)
 - `DeleteCardSetUseCase` and `DeleteCollectionUseCase` Javadocs say nothing points at a set or collection. Orders do
   (`card_orders.set_id`, `card_orders.collection_id`, both set to empty on delete, which is fine).
 
