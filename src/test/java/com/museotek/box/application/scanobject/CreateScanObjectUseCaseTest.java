@@ -1,5 +1,7 @@
 package com.museotek.box.application.scanobject;
 
+import com.museotek.box.application.authorization.PlatformAdminGuard;
+import com.museotek.box.application.authorization.PlatformAdminRequiredException;
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
 import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.scanobject.DuplicateRfidTagException;
@@ -16,6 +18,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,7 +33,10 @@ class CreateScanObjectUseCaseTest {
     private final ScanObjectRepository scanObjectRepository = mock(ScanObjectRepository.class);
     private final ScanObjectSupport scanObjectSupport = new ScanObjectSupport(scanObjectRepository);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final CreateScanObjectUseCase useCase = new CreateScanObjectUseCase(orgAccessGuard, scanObjectSupport, scanObjectRepository, events);
+    // A mock admin guard lets everything through (a platform admin); notAPlatformAdmin() makes it refuse.
+    private final PlatformAdminGuard platformAdminGuard = mock(PlatformAdminGuard.class);
+    private final RealCardGuard realCardGuard = new RealCardGuard(platformAdminGuard);
+    private final CreateScanObjectUseCase useCase = new CreateScanObjectUseCase(orgAccessGuard, realCardGuard, scanObjectSupport, scanObjectRepository, events);
 
     @Test
     void savesTheObject_withTheCheckedType_andTellsTheBoxes() {
@@ -78,6 +85,24 @@ class CreateScanObjectUseCaseTest {
     }
 
     @Test
+    void aManagerOrCurator_mayAddADraft() {
+        notAPlatformAdmin();
+        when(scanObjectRepository.save(any(ScanObject.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(useCase.execute(orgId, "DRAFT", null, null).getKind()).isEqualTo(CardKind.DRAFT);
+    }
+
+    @Test
+    void aManagerOrCurator_mayNotAddARealCard() {
+        notAPlatformAdmin();
+
+        assertThatThrownBy(() -> useCase.execute(orgId, "COLOURED_CARD", "RED", "TAG-1"))
+                .isInstanceOf(PlatformAdminRequiredException.class);
+        verify(scanObjectRepository, never()).save(any());
+        verifyNoInteractions(events);
+    }
+
+    @Test
     void aTypeThatDoesNotFitTheKind_savesNothing() {
         assertThatThrownBy(() -> useCase.execute(orgId, "PRINTED_IMAGE", "RED", null))
                 .isInstanceOf(InvalidScanObjectException.class);
@@ -106,5 +131,9 @@ class CreateScanObjectUseCaseTest {
                 .isInstanceOf(CatalogueForbiddenException.class);
 
         verifyNoInteractions(scanObjectRepository);
+    }
+
+    private void notAPlatformAdmin() {
+        doThrow(new PlatformAdminRequiredException("no")).when(platformAdminGuard).requirePlatformAdmin(anyString());
     }
 }

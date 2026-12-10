@@ -89,20 +89,20 @@ Fix: one handler that answers 409 with a clear code. Optionally map the known co
 
 ## 3. Decisions needed
 
-### 3.1 Who may change cards — open
-Any member of an organisation can create, change and delete scan objects (`requireAccess`), and each change reaches
-running Boxes at once. Publishing, by contrast, is managers only, so that live Boxes only change when a manager
-decides. A curator deleting the EXIT card or turning a RED card GREEN changes visits happening right now.
-`CLAUDE.md` describes `requireAccess` as the read check, but scan objects, collections and media use it for writes.
-Suggestion: card writes manager-only; collections and media stay open to members (collections never reach a Box,
-media delete is already refused while anything uses the file). Write the rule into `CLAUDE.md` either way.
+### 3.1 Who may change cards — decided and fixed (uncommitted, 2026-12-09)
+Decision: managers and curators create, change and delete drafts only. Real cards come through orders; writing one
+(including turning a draft into one, and permanent delete) is for platform admins. Action-role cards became orderable,
+since museums could no longer make them by hand. Collections and media stay open to members.
 
-### 3.2 Is a SCREEN block's file optional? — open
+### 3.2 Is a SCREEN block's file optional? — decided and fixed (uncommitted, 2026-12-09)
+Decision: optional. A question is text plus answer cards; the file is decoration. Also added answer card `D`,
+since a SCREEN has up to four answers but only `A`-`C` existed.
+
 `BlockRepository.findMediaBlockKeysWithoutMedia` treats a SCREEN block without a file as a gap, so publish returns
 422. `BlockType` and `docs/experience-api-flow.md` say the file is optional; `docs/frontend-published-experiences.md`
 lists it as a gap. Example: a question screen with text answers only can't be published.
 
-### 3.3 Duplicate positions — decided and fixed (uncommitted, 2026-12-09)
+### 3.3 Duplicate positions — decided and fixed in 447b730
 Decision: a position is 0 or more and unique among its siblings (scenes in the experience; blocks, and rules, within a
 scene); the save check refuses anything else with 400. Order stays position alone.
 
@@ -115,6 +115,34 @@ positions, or sort by position then key everywhere.
 Tags are compared exactly, so `04a2b9c1` and `04A2B9C1` are two different cards. The Box matches scanned tags against
 the synced list itself. Question for the Box team: what format does the reader report? If it is always upper-case hex,
 convert tags to upper case in `ScanObjectRules.normaliseRfidTag`.
+
+### 3.5 to 3.11: rules that clash with how a museum would use the tool — open (found 2026-12-09)
+Second pass, looking for rules that are stricter than real use needs, or two parts of the system that disagree.
+
+- **3.5 A catch-all followed by another scan rule is refused, though the Box runs it fine.** Confirmed.
+  `ExperienceDocumentValidator` (around line 262) refuses any `SCAN` or `SCAN_OTHER` rule after a `SCAN_OTHER` in
+  the same scene ("can never run"), ignoring conditions. The Box contract (`box-device-api.md` §4 rules 3 and 4) says
+  `SCAN` rules are always tried before `SCAN_OTHER` whatever their position, and the first rule whose conditions
+  hold runs. So "wrong card, first try: try again" then "wrong card: the answer was B" is refused although it works.
+  Fix: drop the error for `SCAN` after `SCAN_OTHER`; for `SCAN_OTHER` after `SCAN_OTHER`, refuse only when the
+  earlier one's conditions are a subset of the later one's (same logic as the shadowed-rule gap).
+- **3.6 The 5-minute idle timeout counts only cards.** Box contract, "proposal, to agree". A guided presentation
+  driven by timers or videos, or an 8-minute documentary, is cut off at 5 minutes, and a timer of 300 seconds or
+  more can never fire. Needs the Box team: restart the idle clock on any rule firing, or warn on long timers.
+- **3.7 `VIDEO_ENDED` after a Box video: nobody reports the end.** The publish check counts a `BOX_VIDEO` block as
+  "the scene plays a video", but the docs say the display reports `VIDEO_ENDED`, and the display skips `BOX_VIDEO`
+  (a Box-only experience has no display at all). Needs the Box team: document that the Box fires it for its own
+  video, or stop counting `BOX_VIDEO` in `findSceneIdsWithVideo`.
+- **3.8 A REPLY on a Box-only experience can be silent and still publish.** Confirmed. On BOX output a REPLY is only
+  its sound, but a REPLY without `audio` publishes, while a `BOX_AUDIO` without a sound is a gap. Fix: on BOX output,
+  a REPLY without `audio` or `boxVideo` is a gap.
+- **3.9 Output (DISPLAY or BOX) can never change.** Confirmed. A museum that buys a screen later must rebuild its
+  Box-only experience by hand (there is no copy). Every save already runs the output checks, so allowing the change,
+  at least BOX to DISPLAY, would just list what to fix ("REPLY needs a color").
+- **3.10 A REPLY's colour is required but any text passes.** Confirmed. "banana" or "verde" saves and publishes, and
+  the display can't draw it. Fix: a closed list (the card colours, any case).
+- **3.11 Audio files are limited to 20 MB.** Confirmed (`MEDIA_AUDIO_MAX_BYTES`). That is about 2 minutes of WAV;
+  a 4-minute narration is refused while video gets 200 MB. Fix: raise to about 100 MB, or say "use MP3" in the error.
 
 ---
 

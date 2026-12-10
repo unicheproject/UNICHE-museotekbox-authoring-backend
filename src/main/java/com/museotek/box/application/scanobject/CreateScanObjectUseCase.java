@@ -9,18 +9,23 @@ import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
-/** Adds a scan object of any kind; its type must fit the kind ({@link ScanObjectRules}). */
+/**
+ * Adds a scan object; its type must fit the kind ({@link ScanObjectRules}). Managers and curators may add drafts only
+ * ({@link RealCardGuard}).
+ */
 @Service
 public class CreateScanObjectUseCase {
 
     private final OrgAccessGuard orgAccessGuard;
+    private final RealCardGuard realCardGuard;
     private final ScanObjectSupport scanObjectSupport;
     private final ScanObjectRepository scanObjectRepository;
     private final ApplicationEventPublisher events;
 
-    public CreateScanObjectUseCase(OrgAccessGuard orgAccessGuard, ScanObjectSupport scanObjectSupport,
+    public CreateScanObjectUseCase(OrgAccessGuard orgAccessGuard, RealCardGuard realCardGuard, ScanObjectSupport scanObjectSupport,
                                    ScanObjectRepository scanObjectRepository, ApplicationEventPublisher events) {
         this.orgAccessGuard = orgAccessGuard;
+        this.realCardGuard = realCardGuard;
         this.scanObjectSupport = scanObjectSupport;
         this.scanObjectRepository = scanObjectRepository;
         this.events = events;
@@ -29,6 +34,7 @@ public class CreateScanObjectUseCase {
     public ScanObject execute(UUID orgId, String kind, String type, String rfidTag) {
         orgAccessGuard.requireAccess(orgId);
         CardKind validKind = ScanObjectRules.requireKind(kind);
+        realCardGuard.requireAllowed(validKind);
         String validType = ScanObjectRules.requireType(validKind, type);
         String validRfidTag = ScanObjectRules.normaliseRfidTag(rfidTag);
         scanObjectSupport.ensureRfidTagAvailable(validRfidTag, null);

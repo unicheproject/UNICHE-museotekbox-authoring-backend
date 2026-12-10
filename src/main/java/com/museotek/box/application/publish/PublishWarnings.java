@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  *   <li>the organisation has no tagged EXIT card, so a visitor can't leave a visit before it ends;</li>
  *   <li>the experience starts with, or waits for, a kind of card no tagged card matches yet, so nothing on a Box
  *       can trigger it;</li>
- *   <li>a scene waits for both answer cards (A, B, C) and RIGHT/WRONG cards: a scene usually asks one kind of
+ *   <li>a scene waits for both answer cards (A, B, C, D) and RIGHT/WRONG cards: a scene usually asks one kind of
  *       question, so mixing them is probably a mistake.</li>
  * </ul>
  */
@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 public class PublishWarnings {
 
     private static final CardRef EXIT = new CardRef(CardKind.ACTION_ROLE, ActionRole.EXIT.name());
-    private static final Set<String> ANSWERS = Set.of(ActionRole.A.name(), ActionRole.B.name(), ActionRole.C.name());
+    private static final Set<String> ANSWERS = Set.of(ActionRole.A.name(), ActionRole.B.name(), ActionRole.C.name(), ActionRole.D.name());
     private static final Set<String> RIGHT_OR_WRONG = Set.of(ActionRole.RIGHT.name(), ActionRole.WRONG.name());
 
     private final ScanObjectRepository scanObjectRepository;
@@ -77,7 +77,7 @@ public class PublishWarnings {
         for (Scene scene : scenes) {
             if (scenesWithAnswers.contains(scene.getId()) && scenesWithRightOrWrong.contains(scene.getId())) {
                 warnings.add("scene '" + scene.getSceneKey() + "' (" + scene.getName() + ") waits for both answer cards"
-                        + " (A, B, C) and RIGHT/WRONG cards, but a scene usually asks one kind of question");
+                        + " (A, B, C, D) and RIGHT/WRONG cards, but a scene usually asks one kind of question");
             }
         }
         return warnings;

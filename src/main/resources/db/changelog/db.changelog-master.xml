@@ -32,5 +32,6 @@
     <include file="sql/25-action-role-kind.sql" relativeToChangelogFile="true"/>
     <include file="sql/26-experience-card-refs.sql" relativeToChangelogFile="true"/>
     <include file="sql/27-drop-card-types.sql" relativeToChangelogFile="true"/>
+    <include file="sql/28-orderable-action-roles.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

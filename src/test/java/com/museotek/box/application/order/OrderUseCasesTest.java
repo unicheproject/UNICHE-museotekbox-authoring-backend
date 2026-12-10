@@ -18,6 +18,7 @@ import com.museotek.box.domain.order.CardOrderStatus;
 import com.museotek.box.domain.order.InvalidOrderException;
 import com.museotek.box.domain.order.OrderNotFoundException;
 import com.museotek.box.domain.order.OrderNotPendingException;
+import com.museotek.box.domain.scanobject.ActionRole;
 import com.museotek.box.domain.scanobject.CardColour;
 import com.museotek.box.domain.scanobject.DuplicateRfidTagException;
 import com.museotek.box.domain.scanobject.ScanObject;
@@ -318,6 +319,33 @@ class OrderUseCasesTest {
         verify(scanObjectRepository, never()).saveAll(anyList());
         verifyNoInteractions(collectionRepository, events);
         assertThat(order.getStatus()).isEqualTo(CardOrderStatus.PENDING);
+    }
+
+    @Test
+    void fulfil_anActionRoleLine_makesTaggedActionRoleCards() {
+        CardOrder order = stored(orgId, CardOrderStatus.PENDING);
+        CardDesign exit = design(CardKind.ACTION_ROLE, "Exit card");
+        exit.setActionRole(ActionRole.EXIT);
+        order.addItem(CardOrderItem.of(exit, 2));
+        List<ScanObject> savedCards = givenCardsGetIds();
+        when(collectionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        fulfil.execute(12L, List.of(List.of("E1", "E2")));
+
+        assertThat(savedCards).extracting(ScanObject::getKind).containsOnly(CardKind.ACTION_ROLE);
+        assertThat(savedCards).extracting(ScanObject::getType).containsOnly("EXIT");
+    }
+
+    @Test
+    void place_anActionRoleLine_keepsItsRole_inCapitals() {
+        when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CardOrder order = place.execute(orgId, null, List.of(new CardDesignInput("ACTION_ROLE", "Answer D", 4, null, null, null, "d")));
+
+        assertThat(order.getItems()).singleElement().satisfies(item -> {
+            assertThat(item.getDesign().getKind()).isEqualTo(CardKind.ACTION_ROLE);
+            assertThat(item.getDesign().getActionRole()).isEqualTo(ActionRole.D);
+        });
     }
 
     @Test

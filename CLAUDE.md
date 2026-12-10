@@ -71,6 +71,8 @@ token needed).
 - Anything scoped by a project calls `ProjectAccessGuard.requireAccess(projectId)` first, even when its data is local.
 - Anything scoped by an organisation calls `OrgAccessGuard.requireAccess(orgId)` (read) or `requireManager(orgId)`
   (manager-only writes) first.
+- Cards: any member may write DRAFT cards; a write that touches any other kind also needs `RealCardGuard`
+  (platform admins only). Collections and media writes stay open to members (`requireAccess`).
 - Skipping either is a cross-tenant bypass: nothing else checks it. Every role rule has a test.
 
 **Devices (the player package):**
@@ -206,6 +208,11 @@ disagree, this file wins and the document is fixed.
   code for known constraints (`GlobalExceptionHandler.CODE_BY_CONSTRAINT`), `CONCURRENT_CHANGE` otherwise; any other
   database error stays a 500. Why: the checks run before saving, so only a race reaches the database; a new unique
   constraint with its own check belongs in that map.
+- 2026-12-09 Managers and curators create, change and delete DRAFT cards only; real cards come through orders and
+  any write to one is platform-admin only (`RealCardGuard`). Action-role cards are orderable (`actionRole` on lines).
+  Why: a real card changes running Boxes at once, and delete is permanent.
+- 2026-12-09 A `SCREEN` block's picture or video is optional, also for publishing; answer cards are `ACTION_ROLE`
+  `A`-`D`. Why: a question works with text and an answer card; a `SCREEN` has up to four answers.
 - 2026-12-09 Positions are 0 or more and unique among siblings (scenes; blocks, and rules, per scene), checked on
   save; order is position alone. Why: the Box runs only the first matching rule, so a tie made the order undefined.
 

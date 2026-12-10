@@ -1,7 +1,8 @@
 # Changes for the frontend in the next release
 
 As of 2026-12-09. All paths start with `/api/v1`. Sections 1–4, 7 and 8 are **breaking**: the old calls and
-fields no longer exist. Sections 9–11 add new errors and limits that the frontend should handle. Each section links to the doc with the details.
+fields no longer exist. Sections 9–11 add new errors and limits that the frontend should handle; section 12 relaxes
+two things; section 13 limits card changes to drafts. Each section links to the doc with the details.
 
 ## 1. Cards are now a kind and a type
 
@@ -13,7 +14,7 @@ Card types are gone. A card is described by its **kind** and **type**, for examp
 | `COLOURED_CARD` | `RED`, `GREEN`, `YELLOW` or `WHITE` |
 | `PRINTED_IMAGE` | the image's URL |
 | `THREE_D_PRINTED_OBJECT` | a model reference |
-| `ACTION_ROLE` | `EXIT`, `RIGHT`, `WRONG`, `A`, `B` or `C` (cards with a fixed meaning, shared by all experiences) |
+| `ACTION_ROLE` | `EXIT`, `RIGHT`, `WRONG`, `A`, `B`, `C` or `D` (cards with a fixed meaning, shared by all experiences) |
 | `DRAFT` | empty (a card not decided yet) |
 
 `GET /organisations/{orgId}/scan-objects/kinds` returns this table, so the frontend doesn't need to hard-code it.
@@ -60,7 +61,7 @@ in the same scene waits for the same card and runs whenever this one would (the 
 rule). A successful publish can return `warnings` that don't block it:
 - the organisation has no tagged `ACTION_ROLE` / `EXIT` card, so visitors can't end a visit;
 - the experience uses a card (kind and type) that no tagged card in the organisation matches;
-- new: a scene waits for both answer cards (A, B, C) and RIGHT/WRONG cards.
+- new: a scene waits for both answer cards (A, B, C, D) and RIGHT/WRONG cards.
 
 Show `details` as the list to fix, and the `warnings` after a publish.
 
@@ -155,3 +156,26 @@ All of these answer `400`; before, some were a `500` and some were accepted.
 
 A card's `rfidTag` is now trimmed, and a blank one (`""`, `"  "`) means the card has no tag. Before, a blank tag was
 stored as it was: the card counted as tagged, and a second card with a blank tag got `409 DUPLICATE_RFID_TAG`.
+
+## 12. A fourth answer card, and question screens without a file
+
+- **New action role `D`.** A `SCREEN` question has up to four answers, so there are now four answer cards:
+  `ACTION_ROLE` `A`, `B`, `C` and `D`. `GET …/scan-objects/kinds` already lists it; a card picker built from that
+  list needs no change.
+- **A `SCREEN` block's picture or video is optional when publishing.** A text-only question used to block publish
+  (`422 EXPERIENCE_NOT_READY`, "has no file chosen"). Now it publishes. The other media blocks (`IMAGE`,
+  `ILLUSTRATION`, `VIDEO`, `AUDIO`, `BOX_VIDEO`) still need their file.
+
+## 13. Only drafts for managers and curators; action-role cards can be ordered
+
+- **Cards.** Managers and curators may add, change and delete `DRAFT` cards only. Adding, changing or deleting
+  any other card (or turning a draft into one) is for platform admins and answers `403 FORBIDDEN` otherwise.
+  Reading cards is unchanged. Real cards arrive through orders.
+- **Action-role cards in sets and orders.** A set or order line may now have kind `ACTION_ROLE`, with the new field
+  `actionRole` (`EXIT`, `RIGHT`, `WRONG`, `A`, `B`, `C` or `D`, any case; comes back in capitals). Like the other
+  kinds, it has only its own detail: no `colour`, `imageUrl` or `modelRef`. Order and set responses carry
+  `actionRole` on every line (`null` for other kinds). Fulfilling such a line makes tagged `ACTION_ROLE` cards.
+
+```json
+{ "kind": "ACTION_ROLE", "name": "Exit cards", "quantity": 2, "actionRole": "EXIT" }
+```

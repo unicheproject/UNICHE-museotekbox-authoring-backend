@@ -95,7 +95,7 @@ public class ScanObjectController {
 
     @Operation(summary = "Add a scan object",
             description = "kind: COLOURED_CARD, PRINTED_IMAGE, THREE_D_PRINTED_OBJECT, ACTION_ROLE or DRAFT. type must fit the kind: "
-                    + "a colour (RED, GREEN, YELLOW, WHITE) for a coloured card, an action role (EXIT, RIGHT, WRONG, A, B, C) for "
+                    + "a colour (RED, GREEN, YELLOW, WHITE) for a coloured card, an action role (EXIT, RIGHT, WRONG, A, B, C, D) for "
                     + "ACTION_ROLE, the image URL or model reference otherwise (never a colour or action role), empty for a draft. "
                     + "400 INVALID_SCAN_OBJECT if not. GET /kinds lists the same rules.")
     @PostMapping

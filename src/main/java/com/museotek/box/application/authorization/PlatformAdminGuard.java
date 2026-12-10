@@ -18,8 +18,13 @@ public class PlatformAdminGuard {
     }
 
     public void requirePlatformAdmin() {
+        requirePlatformAdmin("Only a platform admin can do this");
+    }
+
+    /** The same check, with a message that says what only a platform admin may do. */
+    public void requirePlatformAdmin(String message) {
         if (!catalogueClient.getMeAuthorization().platformAdmin()) {
-            throw new PlatformAdminRequiredException("Only a platform admin can do this");
+            throw new PlatformAdminRequiredException(message);
         }
     }
 }

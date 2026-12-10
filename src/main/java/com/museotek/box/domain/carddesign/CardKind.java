@@ -1,8 +1,8 @@
 package com.museotek.box.domain.carddesign;
 
 /**
- * What a scan object is. Sets and orders take only the orderable kinds ({@link #isOrderable()}): a draft is digital,
- * and action roles aren't sold that way yet.
+ * What a scan object is. Sets and orders take only the orderable kinds ({@link #isOrderable()}): every physical card,
+ * action roles included; a draft is digital.
  */
 public enum CardKind {
     COLOURED_CARD,
@@ -12,6 +12,6 @@ public enum CardKind {
     DRAFT;
 
     public boolean isOrderable() {
-        return this == COLOURED_CARD || this == PRINTED_IMAGE || this == THREE_D_PRINTED_OBJECT;
+        return this != DRAFT;
     }
 }

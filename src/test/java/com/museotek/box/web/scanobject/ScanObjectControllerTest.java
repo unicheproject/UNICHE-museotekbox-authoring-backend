@@ -35,7 +35,7 @@ class ScanObjectControllerTest {
                 .andExpect(jsonPath("$[0].type.values").value(contains("RED", "GREEN", "YELLOW", "WHITE")))
                 .andExpect(jsonPath("$[1].type.required").value(true))
                 .andExpect(jsonPath("$[1].type.values").doesNotExist())
-                .andExpect(jsonPath("$[3].type.values").value(contains("EXIT", "RIGHT", "WRONG", "A", "B", "C")))
+                .andExpect(jsonPath("$[3].type.values").value(contains("EXIT", "RIGHT", "WRONG", "A", "B", "C", "D")))
                 .andExpect(jsonPath("$[4].type.required").value(false));
 
         verifyNoInteractions(getQuery);

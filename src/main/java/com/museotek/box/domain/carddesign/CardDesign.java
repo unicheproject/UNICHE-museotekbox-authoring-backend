@@ -1,5 +1,6 @@
 package com.museotek.box.domain.carddesign;
 
+import com.museotek.box.domain.scanobject.ActionRole;
 import com.museotek.box.domain.scanobject.CardColour;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
@@ -40,6 +41,11 @@ public class CardDesign {
     @Column(name = "model_ref", length = 255)
     private String modelRef;
 
+    // ACTION_ROLE only.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "action_role", length = 31)
+    private ActionRole actionRole;
+
     /** A separate copy, for putting a set item's design on an order line (two entities must not share one embeddable). */
     public CardDesign copy() {
         CardDesign copy = new CardDesign();
@@ -48,6 +54,7 @@ public class CardDesign {
         copy.setColour(colour);
         copy.setImageUrl(imageUrl);
         copy.setModelRef(modelRef);
+        copy.setActionRole(actionRole);
         return copy;
     }
 }

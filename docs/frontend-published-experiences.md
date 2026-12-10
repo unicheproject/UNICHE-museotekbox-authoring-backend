@@ -40,7 +40,8 @@ A gap is a choice the curator hasn't made yet, or a card used where it can't wor
 - the start scene (`isStart: true`) has no start card (`startCard`);
 - the start card is an `ACTION_ROLE` card (`EXIT`, `RIGHT`…). Those behave the same in every experience,
   so they can't start one;
-- an `IMAGE`, `ILLUSTRATION`, `VIDEO`, `SCREEN`, `AUDIO` or `BOX_VIDEO` block has no `mediaId`;
+- an `IMAGE`, `ILLUSTRATION`, `VIDEO`, `AUDIO` or `BOX_VIDEO` block has no `mediaId` (a `SCREEN` block's file is
+  optional: a question can be text only);
 - a `SCAN` rule has no card (`trigger.card`);
 - a rule waits for the `ACTION_ROLE` `EXIT` card, which always ends the visit instead;
 - a `VIDEO_ENDED` rule is in a scene that plays no video. "Plays a video" means a `VIDEO` or `BOX_VIDEO`

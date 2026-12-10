@@ -75,7 +75,8 @@ In the table cells, ✅ means allowed and ❌ means refused. "Own" means a curat
 | Action | Admin | Manager | Curator |
 |---|---|---|---|
 | Media: upload, list, view, rename, delete | ✅ | ✅ | ✅ |
-| Scan objects (coloured cards, printed images, 3D-printed objects, drafts): create, edit, delete | ✅ | ✅ | ✅ |
+| Draft cards: create, edit, delete | ✅ | ✅ | ✅ |
+| Real cards (coloured cards, printed images, 3D-printed objects, action roles): create, edit, delete | platform admins only; they arrive through orders | ❌ | ❌ |
 | Card types: create, edit, delete | ✅ | ✅ | ✅ |
 | Templates: list and view | ✅ | ✅ | ✅ |
 | Templates: create, edit, delete | ✅ | ✅ | ❌ |
@@ -116,9 +117,9 @@ Museum visitors never log in. They only use the Box and its display.
 
 ## Open points
 
-- **Curators can delete shared organisation content.** Media, scan objects and card types only need organisation
-  access. So a curator on any one project can rename or delete items for the whole organisation, including items used
-  by experiences they can't open. This was the intended rule for media; it may be too broad for cards and card types.
+- **Curators can delete shared organisation media.** Media only needs organisation access, so a curator on any one
+  project can rename or delete files for the whole organisation (a file still in use can't be deleted). Cards are
+  settled: managers and curators handle drafts only (2026-12-09).
 - **Restoring deleted projects only works for admins.** MuseotekBox offers
   `GET /organisations/{orgId}/projects/deleted` and `POST /projects/{id}/restore` to every caller, but Catalogue
   allows them only for platform admins. Managers get a 403, so the frontend should show these only to admins.

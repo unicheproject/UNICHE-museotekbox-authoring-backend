@@ -12,7 +12,7 @@ A card (scan object) is something a visitor places on the Box. Every card is des
 | `COLOURED_CARD` | a colour: `RED`, `GREEN`, `YELLOW`, `WHITE` | `RED` |
 | `PRINTED_IMAGE` | the image URL | `https://…/lion.png` |
 | `THREE_D_PRINTED_OBJECT` | the model reference | `models/amphora.glb` |
-| `ACTION_ROLE` | a card that does the same in every experience: `EXIT`, `RIGHT`, `WRONG`, `A`, `B`, `C` | `EXIT` |
+| `ACTION_ROLE` | a card that does the same in every experience: `EXIT`, `RIGHT`, `WRONG`, `A`, `B`, `C`, `D` | `EXIT` |
 | `DRAFT` | none (a card that isn't decided yet) | |
 
 A card also has an `rfidTag`: the ID of the chip in the physical card. A card without a tag can't be
@@ -31,7 +31,7 @@ GET /organisations/{orgId}/scan-objects/kinds
   { "kind": "COLOURED_CARD", "type": { "required": true, "values": ["RED", "GREEN", "YELLOW", "WHITE"], "description": "One of the colours" } },
   { "kind": "PRINTED_IMAGE", "type": { "required": true, "description": "The image URL, at most 255 characters, not a colour or an action role" } },
   { "kind": "THREE_D_PRINTED_OBJECT", "type": { "required": true, "description": "The model reference, at most 255 characters, not a colour or an action role" } },
-  { "kind": "ACTION_ROLE", "type": { "required": true, "values": ["EXIT", "RIGHT", "WRONG", "A", "B", "C"], "description": "One of the action roles, which behave the same in every experience" } },
+  { "kind": "ACTION_ROLE", "type": { "required": true, "values": ["EXIT", "RIGHT", "WRONG", "A", "B", "C", "D"], "description": "One of the action roles, which behave the same in every experience" } },
   { "kind": "DRAFT", "type": { "required": false, "description": "No type" } }
 ]
 ```
@@ -49,6 +49,12 @@ GET /organisations/{orgId}/scan-objects/kinds
 | `POST /organisations/{orgId}/scan-objects` | add a card → `201` |
 | `PUT /organisations/{orgId}/scan-objects/{id}` | replace a card's fields → `200` |
 | `DELETE /organisations/{orgId}/scan-objects/{id}` | delete a card → `204` |
+
+**Who may do what.** Managers and curators work with **drafts** only: they may add, change and delete `DRAFT`
+cards. Real cards (every other kind) arrive through orders; adding, changing or deleting one is for platform
+admins, because it changes what the organisation's Boxes recognise at once. Turning a draft into a real card
+counts as adding one. Anyone in the organisation may still list and view all cards. In the card screen, offer
+only `DRAFT` to managers and curators, and hide edit and delete on real cards.
 
 The body of `POST` and `PUT` is the same:
 
@@ -74,6 +80,7 @@ Every card in a response looks like this:
 | `400 INVALID_SCAN_OBJECT` | the kind is unknown, or the type doesn't fit the kind. The `message` says which |
 | `409 DUPLICATE_RFID_TAG` | another card already has this tag |
 | `404 SCAN_OBJECT_NOT_FOUND` | no such card in this organisation |
+| `403 FORBIDDEN` | not a platform admin, and the card is (or would become) a real card, not a draft |
 
 A type that doesn't fit its kind is refused, for example:
 

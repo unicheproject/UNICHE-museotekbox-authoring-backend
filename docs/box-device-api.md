@@ -30,8 +30,9 @@ card with that kind and type matches it.
 | content `contentSchemaVersion: 1` | `contentSchemaVersion: 2` |
 | scene `initCardTypeId: 12` | scene `startCard: { "kind", "type" }` |
 | `SCAN` trigger `scanObjectTypeId: 31` | `SCAN` trigger `card: { "kind", "type" }` |
+| answer cards `A`, `B`, `C` | also `D` (2026-12-09): `ACTION_ROLE` / `D` can appear in `scanObjects` and rules |
 | Exit card = card type with `exit: true` | the card `ACTION_ROLE` / `EXIT` |
-| shared cards = card types with `universal: true` | the `ACTION_ROLE` cards `RIGHT`, `WRONG`, `A`, `B`, `C` |
+| shared cards = card types with `universal: true` | the `ACTION_ROLE` cards `RIGHT`, `WRONG`, `A`, `B`, `C`, `D` |
 
 The websocket messages did not change. Sections 2, 3 and 4 below describe the new format.
 
@@ -110,10 +111,10 @@ rule's (compare them as text, exactly). The kinds:
 | `COLOURED_CARD` | `RED`, `GREEN`, `YELLOW` or `WHITE` | a plain coloured card |
 | `PRINTED_IMAGE` | the image's URL | a card with a printed picture |
 | `THREE_D_PRINTED_OBJECT` | a model reference | a 3D-printed object with a tag |
-| `ACTION_ROLE` | `EXIT`, `RIGHT`, `WRONG`, `A`, `B` or `C` | cards with a fixed meaning, shared by all experiences |
+| `ACTION_ROLE` | `EXIT`, `RIGHT`, `WRONG`, `A`, `B`, `C` or `D` | cards with a fixed meaning, shared by all experiences |
 
 `ACTION_ROLE` / `EXIT` is the Exit card (rule 11 in section 4). The other `ACTION_ROLE` cards (Right, Wrong, answers
-A/B/C) can be used by any experience; what they do depends only on the current scene's rules (rule 12). An
+A/B/C/D) can be used by any experience; what they do depends only on the current scene's rules (rule 12). An
 `ACTION_ROLE` card is never a start card.
 - **`media`** (per experience) lists the files the Box plays itself: `AUDIO` and `BOX_VIDEO` blocks, and a rule's `audio`, `boxVideo`
   and `BOX_AUDIO` sound. Download the ones you don't have yet. Pictures and videos on the display are not in the
@@ -231,7 +232,7 @@ These say how a Box follows an experience. They are a **proposal**: please revie
     rule for that card (same kind and type). So is the current experience's own start card.
 11. **Exit card** (`ACTION_ROLE` / `EXIT`) ends any visit in any scene, before the scene's rules are looked at. Ignored while
     idle.
-12. **Shared cards** (`ACTION_ROLE` / `RIGHT`, `WRONG`, `A`, `B`, `C`) work in every experience; what they do depends only on the current
+12. **Shared cards** (`ACTION_ROLE` / `RIGHT`, `WRONG`, `A`, `B`, `C`, `D`) work in every experience; what they do depends only on the current
     scene's rules.
 13. **Changes during a visit.** If a new version arrives (`sync.required`) while a visit runs, finish the visit on
     the old version and switch afterwards.

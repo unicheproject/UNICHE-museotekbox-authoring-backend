@@ -15,11 +15,12 @@ public interface BlockRepository extends JpaRepository<Block, Long> {
     @Query(value = "SELECT EXISTS (SELECT 1 FROM blocks WHERE content ->> 'mediaId' = :mediaId)", nativeQuery = true)
     boolean existsByMediaId(@Param("mediaId") String mediaId);
 
-    // Blocks that show a file but have none chosen yet (a gap, see ExperienceGaps).
+    // Blocks that are nothing without their file but have none chosen yet (a gap, see ExperienceGaps). Not SCREEN:
+    // a question screen works with text only, its picture or video is optional.
     @Query(value = """
             SELECT b.block_key FROM blocks b
             WHERE b.scene_id IN (:sceneIds)
-              AND b.type IN ('IMAGE', 'ILLUSTRATION', 'VIDEO', 'SCREEN', 'AUDIO', 'BOX_VIDEO')
+              AND b.type IN ('IMAGE', 'ILLUSTRATION', 'VIDEO', 'AUDIO', 'BOX_VIDEO')
               AND COALESCE(b.content ->> 'mediaId', '') = ''
             """, nativeQuery = true)
     List<String> findMediaBlockKeysWithoutMedia(@Param("sceneIds") Collection<Long> sceneIds);

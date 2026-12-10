@@ -1,5 +1,7 @@
 package com.museotek.box.application.scanobject;
 
+import com.museotek.box.application.authorization.PlatformAdminGuard;
+import com.museotek.box.application.authorization.PlatformAdminRequiredException;
 import com.museotek.box.application.orgaccess.OrgAccessGuard;
 import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.scanobject.DuplicateRfidTagException;
@@ -16,6 +18,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -28,7 +32,10 @@ class UpdateScanObjectUseCaseTest {
     private final ScanObjectRepository scanObjectRepository = mock(ScanObjectRepository.class);
     private final ScanObjectSupport scanObjectSupport = new ScanObjectSupport(scanObjectRepository);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final UpdateScanObjectUseCase useCase = new UpdateScanObjectUseCase(orgAccessGuard, scanObjectSupport, scanObjectRepository, events);
+    // A mock admin guard lets everything through (a platform admin); notAPlatformAdmin() makes it refuse.
+    private final PlatformAdminGuard platformAdminGuard = mock(PlatformAdminGuard.class);
+    private final RealCardGuard realCardGuard = new RealCardGuard(platformAdminGuard);
+    private final UpdateScanObjectUseCase useCase = new UpdateScanObjectUseCase(orgAccessGuard, realCardGuard, scanObjectSupport, scanObjectRepository, events);
 
     @Test
     void replacesEveryField_andTheKindMayChange() {
@@ -53,6 +60,31 @@ class UpdateScanObjectUseCaseTest {
 
         assertThat(result).isSameAs(card);
         assertThat(result.getRfidTag()).isNull();
+    }
+
+    @Test
+    void aManagerOrCurator_mayChangeADraft_thatStaysADraft() {
+        notAPlatformAdmin();
+        stored(CardKind.DRAFT, null, null);
+        when(scanObjectRepository.save(any(ScanObject.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(useCase.execute(orgId, 1L, "DRAFT", null, "TAG-9").getRfidTag()).isEqualTo("TAG-9");
+    }
+
+    @Test
+    void aManagerOrCurator_mayNotTurnADraftIntoARealCard_norChangeARealCard() {
+        notAPlatformAdmin();
+        stored(CardKind.DRAFT, null, null);
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "COLOURED_CARD", "RED", null))
+                .isInstanceOf(PlatformAdminRequiredException.class);
+
+        stored(CardKind.COLOURED_CARD, "RED", "TAG-1");
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "COLOURED_CARD", "GREEN", "TAG-1"))
+                .isInstanceOf(PlatformAdminRequiredException.class);
+        assertThatThrownBy(() -> useCase.execute(orgId, 1L, "DRAFT", null, null))
+                .isInstanceOf(PlatformAdminRequiredException.class);
+
+        verify(scanObjectRepository, never()).save(any());
     }
 
     @Test
@@ -107,5 +139,9 @@ class UpdateScanObjectUseCaseTest {
         scanObject.setRfidTag(rfidTag);
         when(scanObjectRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(scanObject));
         return scanObject;
+    }
+
+    private void notAPlatformAdmin() {
+        doThrow(new PlatformAdminRequiredException("no")).when(platformAdminGuard).requirePlatformAdmin(anyString());
     }
 }

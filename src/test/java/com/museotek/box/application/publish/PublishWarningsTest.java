@@ -58,18 +58,22 @@ class PublishWarningsTest {
     void sceneWaitingForAnswerCardsAndRightOrWrong_isWarned() {
         when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(
                 card(CardKind.ACTION_ROLE, "EXIT", "04E1"), card(CardKind.ACTION_ROLE, "A", "04A1"),
-                card(CardKind.ACTION_ROLE, "B", "04B1"), card(CardKind.ACTION_ROLE, "RIGHT", "04C1")));
+                card(CardKind.ACTION_ROLE, "B", "04B1"), card(CardKind.ACTION_ROLE, "RIGHT", "04C1"),
+                card(CardKind.ACTION_ROLE, "D", "04D1"), card(CardKind.ACTION_ROLE, "WRONG", "04F1")));
         Scene mixed = scene(1L, "1", "Mixed");
         Scene answers = scene(2L, "2", "Answers");
         Scene rightOrWrong = scene(3L, "3", "Right or wrong");
-        when(sceneRepository.findByProjectIdOrderByPositionAsc(projectId)).thenReturn(List.of(mixed, answers, rightOrWrong));
+        Scene fourth = scene(4L, "4", "Fourth answer");
+        when(sceneRepository.findByProjectIdOrderByPositionAsc(projectId)).thenReturn(List.of(mixed, answers, rightOrWrong, fourth));
         when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(List.of(
                 rule(mixed, "A"), rule(mixed, "RIGHT"),
                 rule(answers, "A"), rule(answers, "B"),
-                rule(rightOrWrong, "RIGHT"), rule(rightOrWrong, "EXIT")));
+                rule(rightOrWrong, "RIGHT"), rule(rightOrWrong, "EXIT"),
+                rule(fourth, "D"), rule(fourth, "WRONG")));
 
         assertThat(publishWarnings.find(orgId, projectId)).containsExactly(
-                "scene '1' (Mixed) waits for both answer cards (A, B, C) and RIGHT/WRONG cards, but a scene usually asks one kind of question");
+                "scene '1' (Mixed) waits for both answer cards (A, B, C, D) and RIGHT/WRONG cards, but a scene usually asks one kind of question",
+                "scene '4' (Fourth answer) waits for both answer cards (A, B, C, D) and RIGHT/WRONG cards, but a scene usually asks one kind of question");
     }
 
     private static Scene scene(Long id, String key, String name) {

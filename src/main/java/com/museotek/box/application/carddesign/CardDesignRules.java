@@ -3,12 +3,14 @@ package com.museotek.box.application.carddesign;
 import com.museotek.box.application.scanobject.ScanObjectRules;
 import com.museotek.box.domain.carddesign.CardDesign;
 import com.museotek.box.domain.carddesign.CardKind;
+import com.museotek.box.domain.scanobject.ActionRole;
 import com.museotek.box.domain.scanobject.CardColour;
 import com.museotek.box.domain.scanobject.InvalidScanObjectException;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 
 /**
@@ -56,28 +58,39 @@ public final class CardDesignRules {
         boolean hasColour = input.colour() != null;
         boolean hasImage = input.imageUrl() != null;
         boolean hasModel = input.modelRef() != null;
+        boolean hasRole = input.actionRole() != null;
         switch (design.getKind()) {
             case COLOURED_CARD -> {
-                if (hasImage || hasModel) {
+                if (hasImage || hasModel || hasRole) {
                     throw invalid.apply(where + ": a coloured card has only a colour");
                 }
                 design.setColour(colour(input.colour(), where, invalid));
             }
             case PRINTED_IMAGE -> {
-                if (hasColour || hasModel) {
+                if (hasColour || hasModel || hasRole) {
                     throw invalid.apply(where + ": a printed image has only an imageUrl");
                 }
                 design.setImageUrl(text(input.imageUrl(), where + " needs an imageUrl", where + ": imageUrl", invalid));
                 requireCardType(CardKind.PRINTED_IMAGE, design.getImageUrl(), where, invalid);
             }
             case THREE_D_PRINTED_OBJECT -> {
-                if (hasColour || hasImage) {
+                if (hasColour || hasImage || hasRole) {
                     throw invalid.apply(where + ": a 3D-printed object has only a modelRef");
                 }
                 design.setModelRef(text(input.modelRef(), where + " needs a modelRef", where + ": modelRef", invalid));
                 requireCardType(CardKind.THREE_D_PRINTED_OBJECT, design.getModelRef(), where, invalid);
             }
-            case ACTION_ROLE, DRAFT -> throw new IllegalStateException("kind() lets orderable kinds only through");
+            case ACTION_ROLE -> {
+                if (hasColour || hasImage || hasModel) {
+                    throw invalid.apply(where + ": an action role card has only an actionRole");
+                }
+                if (input.actionRole() == null || input.actionRole().isBlank()) {
+                    throw invalid.apply(where + " needs an actionRole: " + Arrays.toString(ActionRole.values()));
+                }
+                requireCardType(CardKind.ACTION_ROLE, input.actionRole(), where, invalid);
+                design.setActionRole(ActionRole.valueOf(input.actionRole().trim().toUpperCase(Locale.ROOT)));
+            }
+            case DRAFT -> throw new IllegalStateException("kind() lets orderable kinds only through");
         }
         return new CardDesignLine(design, input.quantity());
     }

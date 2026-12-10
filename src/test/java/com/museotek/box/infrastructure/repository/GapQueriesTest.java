@@ -53,6 +53,7 @@ class GapQueriesTest {
         block(scene, "3", BlockType.VIDEO, "{\"mediaId\":\"\"}");
         block(screenScene, "4", BlockType.SCREEN, "{\"mediaId\":\"" + video.getId() + "\"}");
         block(imageScene, "5", BlockType.SCREEN, "{\"mediaId\":\"" + image.getId() + "\"}");
+        block(imageScene, "6", BlockType.SCREEN, "{\"question\":\"Which is the kouros?\"}"); // text only: not a gap
         em.flush();
 
         List<Long> sceneIds = List.of(scene.getId(), screenScene.getId(), imageScene.getId());

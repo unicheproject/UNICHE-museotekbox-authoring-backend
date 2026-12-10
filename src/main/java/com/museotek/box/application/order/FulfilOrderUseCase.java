@@ -164,7 +164,8 @@ public class FulfilOrderUseCase {
             case COLOURED_CARD -> design.getColour().name();
             case PRINTED_IMAGE -> design.getImageUrl();
             case THREE_D_PRINTED_OBJECT -> design.getModelRef();
-            case ACTION_ROLE, DRAFT -> throw new IllegalStateException("An order line is never " + design.getKind());
+            case ACTION_ROLE -> design.getActionRole().name();
+            case DRAFT -> throw new IllegalStateException("An order line is never a DRAFT");
         });
         card.setOrgId(order.getOrgId());
         card.setRfidTag(rfidTag);
