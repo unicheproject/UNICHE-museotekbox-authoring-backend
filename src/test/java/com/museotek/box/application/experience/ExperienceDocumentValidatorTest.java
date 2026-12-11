@@ -586,15 +586,31 @@ class ExperienceDocumentValidatorTest {
     }
 
     @Test
-    void scanRuleAfterCatchAll_isRejected() {
-        // Listed in the "wrong" order on purpose: position, not list order, decides.
-        RuleDocument scanAfter = rule("1", 1, scan(new CardDocument("COLOURED_CARD", "RED")), null, List.of(), STAY);
-        RuleDocument catchAll = rule("2", 0, trigger("SCAN_OTHER"), null, List.of(), STAY);
-        ExperienceDocument document = document(List.of(scene("1", true, List.of(), List.of(scanAfter, catchAll))));
+    void rulesAfterACatchAll_areAccepted() {
+        // The Box tries SCAN rules before SCAN_OTHER whatever their position, so this order is fine. A catch-all
+        // shadowed by an earlier one is a publish gap (ExperienceGaps), not a save error.
+        RuleDocument catchAll = rule("1", 0, trigger("SCAN_OTHER"), null, List.of(), STAY);
+        RuleDocument scanAfter = rule("2", 1, scan(new CardDocument("COLOURED_CARD", "RED")), null, List.of(), STAY);
+        RuleDocument secondCatchAll = rule("3", 2, trigger("SCAN_OTHER"), null, List.of(), STAY);
+        ExperienceDocument document = document(List.of(scene("1", true, List.of(), List.of(catchAll, scanAfter, secondCatchAll))));
 
         ExperienceValidationResult result = validator.validate(document, EMPTY_PROJECT_CONTEXT);
 
-        assertThat(result.errors()).anyMatch(e -> e.contains("rule '1' can never run") && e.contains("catch-all rule '2'"));
+        assertThat(result.errors()).noneMatch(e -> e.contains("can never run"));
+    }
+
+    @Test
+    void replyColour_mustBeACardColour_inAnyCase() {
+        RuleEffect lower = new RuleEffect("REPLY", null, null, null, "green", "Correct!", null, null, null, null);
+        RuleEffect upper = new RuleEffect("REPLY", null, null, null, "YELLOW", null, null, null, null, null);
+        RuleEffect banana = new RuleEffect("REPLY", null, null, null, "banana", "Wrong", null, null, null, null);
+        RuleDocument rule = rule("1", 0, trigger("SCENE_ENTERED"), null, List.of(lower, upper, banana), STAY);
+        ExperienceDocument document = document(List.of(scene("1", true, List.of(), List.of(rule))));
+
+        ExperienceValidationResult result = validator.validate(document, EMPTY_PROJECT_CONTEXT);
+
+        assertThat(result.errors()).containsExactly(
+                "rule '1' effect 3 REPLY color 'banana' is not valid (red, green, yellow or white)");
     }
 
     @Test

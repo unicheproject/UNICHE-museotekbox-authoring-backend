@@ -45,7 +45,8 @@ class UploadMediaUseCaseTest {
     private final MediaStorage mediaStorage = mock(MediaStorage.class);
     private final MediaProperties properties = new MediaProperties("uploads", Map.of(
             MediaKind.IMAGE, new MediaProperties.KindRule(100, List.of("image/png", "image/jpeg")),
-            MediaKind.VIDEO, new MediaProperties.KindRule(1000, List.of("video/mp4"))));
+            MediaKind.VIDEO, new MediaProperties.KindRule(1000, List.of("video/mp4")),
+            MediaKind.AUDIO, new MediaProperties.KindRule(50, List.of("audio/mpeg"))));
     private final UploadMediaUseCase useCase = new UploadMediaUseCase(orgAccessGuard, mediaRepository, mediaStorage, properties, CLOCK);
 
     private final UUID orgId = UUID.randomUUID();
@@ -114,7 +115,7 @@ class UploadMediaUseCaseTest {
         assertThatThrownBy(() -> useCase.execute(orgId, "x.svg", null, "image/svg+xml", 10, new ByteArrayInputStream(new byte[10])))
                 .isInstanceOf(UnsupportedMediaFileException.class)
                 .hasMessageContaining("not allowed")
-                .hasMessageContaining("image/jpeg, image/png, video/mp4");
+                .hasMessageContaining("audio/mpeg, image/jpeg, image/png, video/mp4");
 
         verifyNoInteractions(mediaStorage, mediaRepository);
     }
@@ -123,9 +124,17 @@ class UploadMediaUseCaseTest {
     void tooLargeForItsKind_isRefused() {
         assertThatThrownBy(() -> useCase.execute(orgId, "x.png", null, "image/png", 101, new ByteArrayInputStream(PNG)))
                 .isInstanceOf(MediaTooLargeException.class)
-                .hasMessageContaining("at most 100 bytes");
+                .hasMessageContaining("at most 100 bytes")
+                .hasMessageNotContaining("MP3");
 
         verifyNoInteractions(mediaStorage, mediaRepository);
+    }
+
+    @Test
+    void tooLargeAudio_suggestsMp3() {
+        assertThatThrownBy(() -> useCase.execute(orgId, "talk.wav", null, "audio/mpeg", 51, new ByteArrayInputStream(new byte[0])))
+                .isInstanceOf(MediaTooLargeException.class)
+                .hasMessageContaining("at most 50 bytes (save it as MP3 to make it much smaller)");
     }
 
     @Test

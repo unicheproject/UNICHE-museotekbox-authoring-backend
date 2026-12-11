@@ -1,10 +1,14 @@
 package com.museotek.box.application.publish;
 
 import com.museotek.box.domain.carddesign.CardKind;
+import com.museotek.box.domain.experience.ExperienceFlow;
+import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.rule.Rule;
+import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.scanobject.ActionRole;
 import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scene.Scene;
+import com.museotek.box.infrastructure.repository.ExperienceFlowRepository;
 import com.museotek.box.infrastructure.repository.RuleRepository;
 import com.museotek.box.infrastructure.repository.ScanObjectRepository;
 import com.museotek.box.infrastructure.repository.SceneRepository;
@@ -26,7 +30,9 @@ import java.util.stream.Collectors;
  *   <li>the experience starts with, or waits for, a kind of card no tagged card matches yet, so nothing on a Box
  *       can trigger it;</li>
  *   <li>a scene waits for both answer cards (A, B, C, D) and RIGHT/WRONG cards: a scene usually asks one kind of
- *       question, so mixing them is probably a mistake.</li>
+ *       question, so mixing them is probably a mistake;</li>
+ *   <li>a Box-only experience has a REPLY with no sound or Box video: without a screen the Box may have nothing to
+ *       show for it (depends on what the Box can output, still to agree with the Box team).</li>
  * </ul>
  */
 @Component
@@ -39,12 +45,14 @@ public class PublishWarnings {
     private final ScanObjectRepository scanObjectRepository;
     private final SceneRepository sceneRepository;
     private final RuleRepository ruleRepository;
+    private final ExperienceFlowRepository experienceFlowRepository;
 
     public PublishWarnings(ScanObjectRepository scanObjectRepository, SceneRepository sceneRepository,
-                           RuleRepository ruleRepository) {
+                           RuleRepository ruleRepository, ExperienceFlowRepository experienceFlowRepository) {
         this.scanObjectRepository = scanObjectRepository;
         this.sceneRepository = sceneRepository;
         this.ruleRepository = ruleRepository;
+        this.experienceFlowRepository = experienceFlowRepository;
     }
 
     public List<String> find(UUID orgId, UUID projectId) {
@@ -80,7 +88,24 @@ public class PublishWarnings {
                         + " (A, B, C, D) and RIGHT/WRONG cards, but a scene usually asks one kind of question");
             }
         }
+
+        ExperienceFlow flow = experienceFlowRepository.findById(projectId).orElse(null);
+        if (flow != null && flow.getOutput() == ExperienceOutput.BOX) {
+            for (Rule rule : rules) {
+                for (RuleEffect effect : rule.getEffects()) {
+                    if ("REPLY".equals(effect.type()) && isBlank(effect.audio()) && isBlank(effect.boxVideo())) {
+                        warnings.add("rule '" + rule.getRuleKey() + "' in scene '" + rule.getScene().getSceneKey()
+                                + "' replies with no sound or Box video, so on a Box without a screen the visitor may"
+                                + " get no reply");
+                    }
+                }
+            }
+        }
         return warnings;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     // The scenes with a rule waiting for an action role card of one of these types.

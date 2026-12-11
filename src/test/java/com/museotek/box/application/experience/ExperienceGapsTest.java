@@ -133,6 +133,27 @@ class ExperienceGapsTest {
         assertThat(gaps.find(projectId)).isEmpty();
     }
 
+    @Test
+    void catchAllAnEarlierCatchAllAlwaysRunsBefore_isAGap_butAScanRuleAfterACatchAllIsNot() {
+        Scene start = scene(1L, "1", "Start", true, card(7L));
+        stubScenes(start);
+        RuleCondition firstTry = new RuleCondition("VAR_CMP", "tries", "EQ", "0");
+        when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(List.of(
+                catchAll(start, "1", List.of(firstTry)),
+                scanRule(start, "2", new CardRef(CardKind.ACTION_ROLE, "A"), List.of()),
+                catchAll(start, "3", List.of()),
+                catchAll(start, "4", List.of(firstTry))));
+
+        assertThat(gaps.find(projectId)).containsExactly(
+                "rule '4' in scene '1' (Start) never runs: the catch-all rule '1' comes before it and runs whenever this one would");
+    }
+
+    private static Rule catchAll(Scene scene, String key, List<RuleCondition> conditions) {
+        Rule rule = rule(scene, key, RuleTrigger.SCAN_OTHER, null, List.of());
+        rule.setConditions(conditions);
+        return rule;
+    }
+
     private static Rule scanRule(Scene scene, String key, CardRef card, List<RuleCondition> conditions) {
         Rule rule = rule(scene, key, RuleTrigger.SCAN, card, List.of());
         rule.setConditions(conditions);

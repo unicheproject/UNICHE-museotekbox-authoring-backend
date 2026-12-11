@@ -16,11 +16,11 @@ import com.museotek.box.domain.rule.RuleCondition;
 import com.museotek.box.domain.rule.RuleDestination;
 import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.rule.RuleTrigger;
+import com.museotek.box.domain.scanobject.CardColour;
 import com.museotek.box.domain.scanobject.InvalidScanObjectException;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -54,6 +54,7 @@ public class ExperienceDocumentValidator {
     private static final String CONDITION_FLAG_IS = "FLAG_IS";
     private static final Set<String> NUMBER_OPS = Set.of("GTE", "LTE", "GT", "LT", "EQ", "NEQ");
     private static final String EFFECT_REPLY = "REPLY";
+    private static final String REPLY_COLOURS = "red, green, yellow or white";
     private static final String EFFECT_BOX_SCREEN = "BOX_SCREEN";
     private static final String EFFECT_BOX_AUDIO = "BOX_AUDIO";
     private static final String EFFECT_SET_NUMBER = "SET_NUMBER";
@@ -103,6 +104,16 @@ public class ExperienceDocumentValidator {
         if (existingOutput != null && !existingOutput.equals(output)) {
             errors.add("output can't be changed after the experience is created (it is " + existingOutput + ")");
         }
+    }
+
+    // A reply panel takes the card colours, in any letter case ("green" or "GREEN").
+    private static boolean isCardColour(String value) {
+        for (CardColour colour : CardColour.values()) {
+            if (colour.name().equalsIgnoreCase(value.trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isExperienceOutput(String value) {
@@ -253,23 +264,11 @@ public class ExperienceDocumentValidator {
         boolean hasScreen = !ExperienceOutput.BOX.name().equals(document.output());
 
         for (SceneDocument scene : document.scenes()) {
-            // Of the rules whose trigger matches, the first by position runs - so a catch-all
-            // (SCAN_OTHER) placed before another scan rule makes that rule unreachable.
-            List<RuleDocument> byPosition = scene.rules().stream()
-                    .sorted(Comparator.comparing(RuleDocument::position, Comparator.nullsLast(Comparator.naturalOrder())))
-                    .toList();
-            String catchAllRuleKey = null;
-            for (RuleDocument rule : byPosition) {
+            // Rule order between SCAN and SCAN_OTHER doesn't matter: the Box tries a card's SCAN rules before any
+            // SCAN_OTHER. A rule that can never run is a publish gap (ExperienceGaps), not a save error.
+            for (RuleDocument rule : scene.rules()) {
                 String label = "rule '" + rule.ruleKey() + "'";
-                RuleTrigger trigger = validateTrigger(rule.trigger(), scene, label, errors);
-                if (trigger == RuleTrigger.SCAN || trigger == RuleTrigger.SCAN_OTHER) {
-                    if (catchAllRuleKey != null) {
-                        errors.add(label + " can never run: the catch-all rule '" + catchAllRuleKey
-                                + "' (SCAN_OTHER) comes before it in scene '" + scene.sceneKey() + "'");
-                    } else if (trigger == RuleTrigger.SCAN_OTHER) {
-                        catchAllRuleKey = rule.ruleKey();
-                    }
-                }
+                validateTrigger(rule.trigger(), scene, label, errors);
                 validateConditions(rule.conditions(), declaredVariables, label, errors);
                 validateEffects(rule.effects(), declaredVariables, hasScreen, label, errors);
                 validateDestination(rule.destination(), allSceneKeys, label, errors);
@@ -388,6 +387,8 @@ public class ExperienceDocumentValidator {
                 // The colour is the reply panel on the screen; a Box-only reply is just its sound.
                 if (hasScreen && isBlank(effect.color())) {
                     errors.add(effectLabel + " REPLY needs a color");
+                } else if (!isBlank(effect.color()) && !isCardColour(effect.color())) {
+                    errors.add(effectLabel + " REPLY color '" + effect.color() + "' is not valid (" + REPLY_COLOURS + ")");
                 }
             } else if (EFFECT_BOX_SCREEN.equals(type)) {
                 if (isBlank(effect.text())) {

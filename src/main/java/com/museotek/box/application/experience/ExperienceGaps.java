@@ -37,6 +37,8 @@ import java.util.stream.Collectors;
  *   <li>a SCAN rule with no card chosen;</li>
  *   <li>a SCAN rule that can never run: an earlier rule in its scene waits for the same card and has no condition
  *       it lacks, so the earlier one always runs first (a Box runs only the first matching rule);</li>
+ *   <li>a catch-all (SCAN_OTHER) rule that can never run, for the same reason: an earlier catch-all in its scene has
+ *       no condition it lacks;</li>
  *   <li>a VIDEO_ENDED rule in a scene that plays no video;</li>
  *   <li>a BOX_AUDIO effect with no sound chosen.</li>
  * </ul>
@@ -81,6 +83,7 @@ public class ExperienceGaps {
         Map<Long, Scene> sceneById = scenes.stream().collect(Collectors.toMap(Scene::getId, Function.identity()));
         Set<Long> scenesWithVideo = new HashSet<>(blockRepository.findSceneIdsWithVideo(sceneIds));
         Map<Long, List<Rule>> earlierScanRules = new HashMap<>();
+        Map<Long, List<Rule>> earlierCatchAlls = new HashMap<>();
         for (Rule rule : ruleRepository.findBySceneIdInOrderByPositionAsc(sceneIds)) {
             Long sceneId = rule.getScene().getId();
             String ruleLabel = "rule '" + rule.getRuleKey() + "' in " + label(sceneById.get(sceneId));
@@ -96,6 +99,15 @@ public class ExperienceGaps {
                 if (shadowing != null) {
                     gaps.add(ruleLabel + " never runs: rule '" + shadowing.getRuleKey()
                             + "' waits for the same card before it and runs whenever this one would");
+                }
+                earlierInScene.add(rule);
+            }
+            if (rule.getTriggerType() == RuleTrigger.SCAN_OTHER) {
+                List<Rule> earlierInScene = earlierCatchAlls.computeIfAbsent(sceneId, id -> new ArrayList<>());
+                Rule shadowing = shadowingCatchAll(earlierInScene, rule);
+                if (shadowing != null) {
+                    gaps.add(ruleLabel + " never runs: the catch-all rule '" + shadowing.getRuleKey()
+                            + "' comes before it and runs whenever this one would");
                 }
                 earlierInScene.add(rule);
             }
@@ -116,6 +128,16 @@ public class ExperienceGaps {
     private static Rule shadowingRule(List<Rule> earlierInScene, Rule rule) {
         for (Rule earlier : earlierInScene) {
             if (earlier.getCard().equals(rule.getCard()) && rule.getConditions().containsAll(earlier.getConditions())) {
+                return earlier;
+            }
+        }
+        return null;
+    }
+
+    // The same for catch-alls (SCAN_OTHER): an earlier one with no condition this one lacks always runs instead.
+    private static Rule shadowingCatchAll(List<Rule> earlierInScene, Rule rule) {
+        for (Rule earlier : earlierInScene) {
+            if (rule.getConditions().containsAll(earlier.getConditions())) {
                 return earlier;
             }
         }

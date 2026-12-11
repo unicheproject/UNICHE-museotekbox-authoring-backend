@@ -116,7 +116,7 @@ Tags are compared exactly, so `04a2b9c1` and `04A2B9C1` are two different cards.
 the synced list itself. Question for the Box team: what format does the reader report? If it is always upper-case hex,
 convert tags to upper case in `ScanObjectRules.normaliseRfidTag`.
 
-### 3.5 to 3.11: rules that clash with how a museum would use the tool — open (found 2026-12-09)
+### 3.5 to 3.11: rules that clash with how a museum would use the tool — 3.5, 3.8, 3.10, 3.11 fixed (uncommitted, 2026-12-10), 3.6, 3.7, 3.9 open (found 2026-12-09)
 Second pass, looking for rules that are stricter than real use needs, or two parts of the system that disagree.
 
 - **3.5 A catch-all followed by another scan rule is refused, though the Box runs it fine.** Confirmed.
@@ -126,6 +126,8 @@ Second pass, looking for rules that are stricter than real use needs, or two par
   hold runs. So "wrong card, first try: try again" then "wrong card: the answer was B" is refused although it works.
   Fix: drop the error for `SCAN` after `SCAN_OTHER`; for `SCAN_OTHER` after `SCAN_OTHER`, refuse only when the
   earlier one's conditions are a subset of the later one's (same logic as the shadowed-rule gap).
+  **Fixed (uncommitted, 2026-12-10):** the save error is gone. A catch-all that an earlier catch-all always beats
+  is now a publish gap in `ExperienceGaps`, like a shadowed `SCAN` rule.
 - **3.6 The 5-minute idle timeout counts only cards.** Box contract, "proposal, to agree". A guided presentation
   driven by timers or videos, or an 8-minute documentary, is cut off at 5 minutes, and a timer of 300 seconds or
   more can never fire. Needs the Box team: restart the idle clock on any rule firing, or warn on long timers.
@@ -136,13 +138,19 @@ Second pass, looking for rules that are stricter than real use needs, or two par
 - **3.8 A REPLY on a Box-only experience can be silent and still publish.** Confirmed. On BOX output a REPLY is only
   its sound, but a REPLY without `audio` publishes, while a `BOX_AUDIO` without a sound is a gap. Fix: on BOX output,
   a REPLY without `audio` or `boxVideo` is a gap.
+  **Fixed as a warning (uncommitted, 2026-12-10):** a publish warning in `PublishWarnings`, not a gap, because what
+  the Box can output (lights, its own screen) is still to agree with the Box team (`box-device-api.md` §4).
 - **3.9 Output (DISPLAY or BOX) can never change.** Confirmed. A museum that buys a screen later must rebuild its
   Box-only experience by hand (there is no copy). Every save already runs the output checks, so allowing the change,
   at least BOX to DISPLAY, would just list what to fix ("REPLY needs a color").
 - **3.10 A REPLY's colour is required but any text passes.** Confirmed. "banana" or "verde" saves and publishes, and
   the display can't draw it. Fix: a closed list (the card colours, any case).
+  **Fixed (uncommitted, 2026-12-10):** a REPLY colour, when given, must be red, green, yellow or white in any case;
+  anything else is a save error.
 - **3.11 Audio files are limited to 20 MB.** Confirmed (`MEDIA_AUDIO_MAX_BYTES`). That is about 2 minutes of WAV;
   a 4-minute narration is refused while video gets 200 MB. Fix: raise to about 100 MB, or say "use MP3" in the error.
+  **Fixed (uncommitted, 2026-12-10):** the error for a too-large audio file now says to save it as MP3 (20 MB of
+  MP3 is about 20 minutes). The limit stays 20 MB; raise `MEDIA_AUDIO_MAX_BYTES` if WAV is really needed.
 
 ---
 
@@ -171,7 +179,7 @@ Second pass, looking for rules that are stricter than real use needs, or two par
 - ~~A Box reconnecting with the same state (`BoxSocketHandlerTest`)~~: added with 1.3.
 - ~~No web-level test for `ExperienceController` (If-Match, 409 with the current document, 400)~~: added as
   `ExperienceControllerTest` (uncommitted, 2026-12-09).
-- A SCREEN block without a file (`GapQueriesTest`), once 3.2 is decided.
+- ~~A SCREEN block without a file (`GapQueriesTest`), once 3.2 is decided~~: added with 3.2.
 
 ---
 

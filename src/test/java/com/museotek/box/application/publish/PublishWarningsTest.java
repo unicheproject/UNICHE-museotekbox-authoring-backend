@@ -1,16 +1,22 @@
 package com.museotek.box.application.publish;
 
 import com.museotek.box.domain.carddesign.CardKind;
+import com.museotek.box.domain.experience.ExperienceFlow;
+import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.rule.Rule;
+import com.museotek.box.domain.rule.RuleEffect;
+import com.museotek.box.domain.rule.RuleTrigger;
 import com.museotek.box.domain.scanobject.CardRef;
 import com.museotek.box.domain.scanobject.ScanObject;
 import com.museotek.box.domain.scene.Scene;
+import com.museotek.box.infrastructure.repository.ExperienceFlowRepository;
 import com.museotek.box.infrastructure.repository.RuleRepository;
 import com.museotek.box.infrastructure.repository.ScanObjectRepository;
 import com.museotek.box.infrastructure.repository.SceneRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,7 +31,9 @@ class PublishWarningsTest {
     private final ScanObjectRepository scanObjectRepository = mock(ScanObjectRepository.class);
     private final SceneRepository sceneRepository = mock(SceneRepository.class);
     private final RuleRepository ruleRepository = mock(RuleRepository.class);
-    private final PublishWarnings publishWarnings = new PublishWarnings(scanObjectRepository, sceneRepository, ruleRepository);
+    private final ExperienceFlowRepository experienceFlowRepository = mock(ExperienceFlowRepository.class);
+    private final PublishWarnings publishWarnings =
+            new PublishWarnings(scanObjectRepository, sceneRepository, ruleRepository, experienceFlowRepository);
 
     private final UUID orgId = UUID.randomUUID();
     private final UUID projectId = UUID.randomUUID();
@@ -74,6 +82,40 @@ class PublishWarningsTest {
         assertThat(publishWarnings.find(orgId, projectId)).containsExactly(
                 "scene '1' (Mixed) waits for both answer cards (A, B, C, D) and RIGHT/WRONG cards, but a scene usually asks one kind of question",
                 "scene '4' (Fourth answer) waits for both answer cards (A, B, C, D) and RIGHT/WRONG cards, but a scene usually asks one kind of question");
+    }
+
+    @Test
+    void boxOnlyReplyWithNoSoundOrBoxVideo_isWarned_butNotOnADisplay() {
+        when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(card(CardKind.ACTION_ROLE, "EXIT", "04E1")));
+        Scene start = scene(1L, "1", "Start");
+        start.setStartCard(null);
+        when(sceneRepository.findByProjectIdOrderByPositionAsc(projectId)).thenReturn(List.of(start));
+        when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(List.of(
+                reply(start, "1", null, null), reply(start, "2", "a6f0c1d2-0000-0000-0000-000000000001", null),
+                reply(start, "3", null, "a6f0c1d2-0000-0000-0000-000000000002")));
+        String silent = "rule '1' in scene '1' replies with no sound or Box video, so on a Box without a screen the"
+                + " visitor may get no reply";
+
+        when(experienceFlowRepository.findById(projectId)).thenReturn(Optional.of(flow(ExperienceOutput.BOX)));
+        assertThat(publishWarnings.find(orgId, projectId)).containsExactly(silent);
+
+        when(experienceFlowRepository.findById(projectId)).thenReturn(Optional.of(flow(ExperienceOutput.DISPLAY)));
+        assertThat(publishWarnings.find(orgId, projectId)).isEmpty();
+    }
+
+    private static ExperienceFlow flow(ExperienceOutput output) {
+        ExperienceFlow flow = new ExperienceFlow();
+        flow.setOutput(output);
+        return flow;
+    }
+
+    private static Rule reply(Scene scene, String key, String audio, String boxVideo) {
+        Rule rule = new Rule();
+        rule.setScene(scene);
+        rule.setRuleKey(key);
+        rule.setTriggerType(RuleTrigger.SCENE_ENTERED);
+        rule.setEffects(List.of(new RuleEffect("REPLY", null, null, null, null, "Hi", null, audio, boxVideo, null)));
+        return rule;
     }
 
     private static Scene scene(Long id, String key, String name) {

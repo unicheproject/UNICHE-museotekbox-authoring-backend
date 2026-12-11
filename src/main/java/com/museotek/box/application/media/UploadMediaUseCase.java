@@ -82,7 +82,7 @@ public class UploadMediaUseCase {
         long maxBytes = mediaProperties.kinds().get(kind).maxBytes();
         if (sizeBytes > maxBytes) {
             throw new MediaTooLargeException("The file is " + sizeBytes + " bytes; " + kind + " files may be at most "
-                    + maxBytes + " bytes");
+                    + maxBytes + " bytes" + (kind == MediaKind.AUDIO ? " (save it as MP3 to make it much smaller)" : ""));
         }
 
         BufferedInputStream buffered = new BufferedInputStream(content);
