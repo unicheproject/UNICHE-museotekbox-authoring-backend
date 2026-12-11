@@ -21,8 +21,7 @@ import java.util.UUID;
 @Service
 public class PlaceOrderUseCase {
 
-    // Fulfilling creates one row per card, so an order stays a size one request can create.
-    public static final int MAX_TOTAL_CARDS = 1000;
+    public static final int MAX_TOTAL_CARDS = CardDesignRules.MAX_ORDER_CARDS;
     static final int MAX_NOTE_LENGTH = 1000;
 
     private final OrgAccessGuard orgAccessGuard;

@@ -4,7 +4,6 @@ import com.museotek.box.application.orgaccess.OrgAccessGuard;
 import com.museotek.box.domain.order.CardOrder;
 import com.museotek.box.infrastructure.repository.CardOrderRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +20,6 @@ public class ListOrgOrdersQuery {
         this.orderRepository = orderRepository;
     }
 
-    @Transactional(readOnly = true)
     public List<CardOrder> execute(UUID orgId) {
         orgAccessGuard.requireManager(orgId);
         return orderRepository.findByOrgIdOrderByCreatedAtDescIdDesc(orgId);

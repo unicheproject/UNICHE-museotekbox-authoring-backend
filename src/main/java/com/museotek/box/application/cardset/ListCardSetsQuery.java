@@ -3,7 +3,6 @@ package com.museotek.box.application.cardset;
 import com.museotek.box.domain.cardset.CardSet;
 import com.museotek.box.infrastructure.repository.CardSetRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -17,7 +16,6 @@ public class ListCardSetsQuery {
         this.cardSetRepository = cardSetRepository;
     }
 
-    @Transactional(readOnly = true)
     public List<CardSet> execute() {
         return cardSetRepository.findAllByOrderByNameAsc();
     }

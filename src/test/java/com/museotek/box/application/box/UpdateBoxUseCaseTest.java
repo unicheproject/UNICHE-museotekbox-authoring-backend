@@ -7,7 +7,9 @@ import com.museotek.box.domain.box.BoxNotFoundException;
 import com.museotek.box.domain.box.DuplicateSerialNumberException;
 import com.museotek.box.infrastructure.repository.BoxRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,7 +26,8 @@ class UpdateBoxUseCaseTest {
 
     private final OrgAccessGuard orgAccessGuard = mock(OrgAccessGuard.class);
     private final BoxRepository boxRepository = mock(BoxRepository.class);
-    private final UpdateBoxUseCase useCase = new UpdateBoxUseCase(orgAccessGuard, boxRepository);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final UpdateBoxUseCase useCase = new UpdateBoxUseCase(orgAccessGuard, boxRepository, events);
 
     private Box existingBox(UUID orgId, Long id, String serialNumber) {
         Box box = new Box();
@@ -33,6 +36,19 @@ class UpdateBoxUseCaseTest {
         box.setName("Old name");
         box.setSerialNumber(serialNumber);
         return box;
+    }
+
+    @Test
+    void sameName_newSerialNumber_tellsNoDevice() {
+        UUID orgId = UUID.randomUUID();
+        Box box = existingBox(orgId, 1L, "SN-1");
+        when(boxRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(box));
+        when(boxRepository.findBySerialNumber("SN-2")).thenReturn(Optional.empty());
+        when(boxRepository.save(any(Box.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        useCase.execute(orgId, 1L, "Old name", "SN-2");
+
+        verifyNoInteractions(events);
     }
 
     @Test
@@ -48,6 +64,7 @@ class UpdateBoxUseCaseTest {
         verify(orgAccessGuard).requireManager(orgId);
         assertThat(result.getName()).isEqualTo("New name");
         assertThat(result.getSerialNumber()).isEqualTo("SN-2");
+        verify(events).publishEvent(new BoxesNeedSyncEvent(List.of(1L)));
     }
 
     @Test

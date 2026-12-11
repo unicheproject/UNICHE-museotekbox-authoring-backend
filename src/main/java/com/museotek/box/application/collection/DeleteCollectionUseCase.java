@@ -9,7 +9,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
-/** Deletes a collection. Its cards stay; nothing else points at a collection, so nothing else changes. */
+/**
+ * Deletes a collection. Its cards stay. An order that filled the collection keeps everything but its link to it: the
+ * database clears {@code card_orders.collection_id}.
+ */
 @Service
 public class DeleteCollectionUseCase {
 

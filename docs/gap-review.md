@@ -160,10 +160,10 @@ Second pass, looking for rules that are stricter than real use needs, or two par
 |---|------|-------|--------|
 | 4.1 | Scenes nobody can reach (no GO_TO / GO_TO_RANDOM leads there) publish without any notice. Fits as a non-blocking warning. | `PublishWarnings` | open |
 | 4.2 | A start card on a scene that isn't the start scene is accepted and stored, and can cause a confusing "no tagged card" warning. Reject it, or ignore it unless the scene is the start scene. | `ExperienceDocumentValidator`, `SaveExperienceUseCase.upsertScene` | open |
-| 4.3 | Renaming a Box doesn't tell the Box or its display, so they show the old name until the next sync. One line: publish `BoxesNeedSyncEvent`. | `UpdateBoxUseCase.java:35` | open |
-| 4.4 | A card set can hold more cards than an order allows (1000), so it can never be ordered. Check the total when a set is saved. | `CardSetRules.requireItems` | open |
-| 4.5 | A failed media upload (disk full) leaves a partial file on disk with no row pointing at it. `Files.deleteIfExists(target)` in the catch block. | `LocalDiskMediaStorage.store` | open |
-| 4.6 | 8 queries are `@Transactional(readOnly = true)`, against `CLAUDE.md` §12: they hold a database connection while waiting for Catalogue. If Catalogue is slow, the connection pool can run dry. | `Get/ListCollection(s)Query`, `Get/ListOrgOrder(s)Query`, `GetOrderQuery`, `ListAllOrdersQuery`, `Get/ListCardSet(s)Query` | open |
+| 4.3 | Renaming a Box doesn't tell the Box or its display, so they show the old name until the next sync. One line: publish `BoxesNeedSyncEvent`. | `UpdateBoxUseCase.java:35` | fixed (uncommitted, 2026-12-11) |
+| 4.4 | A card set can hold more cards than an order allows (1000), so it can never be ordered. Check the total when a set is saved. | `CardSetRules.requireItems` | fixed (uncommitted, 2026-12-11) |
+| 4.5 | A failed media upload (disk full) leaves a partial file on disk with no row pointing at it. `Files.deleteIfExists(target)` in the catch block. | `LocalDiskMediaStorage.store` | fixed (uncommitted, 2026-12-11) |
+| 4.6 | 8 queries are `@Transactional(readOnly = true)`, against `CLAUDE.md` §12: they hold a database connection while waiting for Catalogue. If Catalogue is slow, the connection pool can run dry. | `Get/ListCollection(s)Query`, `Get/ListOrgOrder(s)Query`, `GetOrderQuery`, `ListAllOrdersQuery`, `Get/ListCardSet(s)Query` | fixed (uncommitted, 2026-12-11) |
 | 4.7 | Renaming a project in Catalogue doesn't reach the Boxes: republish sees the same `docVersion` and does nothing. Not checked where the device shows the name. | `PublishExperienceUseCase.java:91` | open (suspected) |
 | 4.8 | Two assigns at the same moment of different experiences with the same start card can both pass the check. Lock the Box row in assign. | `AssignProjectToBoxUseCase.java:70-79` | open (suspected) |
 | 4.9 | A Box closing and logging in again at the same moment can end up marked OFFLINE while connected. Small window. | `Connections.addBox/removeBox` | open (suspected, low) |
@@ -192,7 +192,7 @@ Second pass, looking for rules that are stricter than real use needs, or two par
 - `docs/communication.md` "Still open" asked how the idle screen shows a start card's colour. Settled since cards are
   a kind and a type (the colour is the type). — removed (uncommitted, 2026-12-09)
 - `DeleteCardSetUseCase` and `DeleteCollectionUseCase` Javadocs say nothing points at a set or collection. Orders do
-  (`card_orders.set_id`, `card_orders.collection_id`, both set to empty on delete, which is fine).
+  (`card_orders.set_id`, `card_orders.collection_id`, both set to empty on delete, which is fine). — fixed (uncommitted, 2026-12-11)
 
 ---
 
@@ -217,9 +217,65 @@ Second pass, looking for rules that are stricter than real use needs, or two par
 
 ---
 
-## Suggested order
 
-1. **Batch A:** 1.1, 2.1, 2.2, 2.3 (save lock, constraint error handler, input limits). Small and safe; covers most of
-   the real risk.
-2. **Batch B:** 1.2, 1.3, 1.4.
-3. Decisions 3.1 to 3.3, then section 4.
+🟢 ΦΑΣΗ 1: Εύκολα (για τις σελίδες που υπάρχουν ήδη)
+
+1. Λίστα όλων των χρηστών
+   → GET /users  { name, email, platformAdmin, organisations[{orgId, orgName, role}], status, lastSignInAt }
+
+2. Στη λίστα οργανισμών να έρχονται και managers, ημερομηνία, πλήθη
+   → GET /organisations  + managers[{name, email}], createdAt, boxes, pieces, experiences
+
+3. Διόρθωση μελών οργανισμού: σωστός ρόλος (τώρα όλοι CURATOR), όνομα για όλους,
+   status, τελευταία είσοδος, μόνο Museotek Box (τώρα και iGuide), πιο γρήγορο (τώρα 7–16 δευτ.)
+   → GET /organisations/{id}/members
+
+4. Στο κουτί: αν έχει οθόνη, και τι παίζει με όνομα
+   → …/boxes  + hasDisplay, currentProject{id, name}
+
+5. Στις εμπειρίες: αν είναι δημοσιευμένη, σε ποια κουτιά είναι, μόνο Museotek Box
+   → GET /organisations/{id}/projects  + published, boxes[{id, name}]
+
+6. Όνομα για κάθε είδος κάρτας (π.χ. "Coloured card")
+   → GET /scan-objects/kinds  + label
+
+🟡 ΦΑΣΗ 2: Ενέργειες (μέσω Catalogue/Keycloak)
+
+7.  Νέος οργανισμός                 → POST /organisations  {name, slug}
+8.  Αλλαγή ονόματος / status        → PATCH /organisations/{id}
+9.  Προσθήκη / αφαίρεση manager     → POST / DELETE /organisations/{id}/managers
+10. Απενεργοποίηση χρήστη           → POST /users/{id}/deactivate, /reactivate
+11. Logo οργανισμού                 → passthrough του image του Catalogue
+
+🔴 ΦΑΣΗ 3: Αποθήκη, κάρτες, sets (θέλει συζήτηση, αλλάζει τη βάση)
+
+Ιδέα: η εταιρεία κρατάει κουτιά και κάρτες σε αποθήκη και τα δίνει σε μουσεία.
+
+12. Αποθήκη κουτιών
+    Σήμερα: κάθε κουτί πρέπει να ανήκει σε οργανισμό.
+    Θέλουμε: κουτί χωρίς οργανισμό, και δώσε / μετέφερε / πάρε πίσω.
+    → boxes.org_id nullable, POST /boxes, PUT /boxes/{id}/organisation, GET /boxes
+
+13. Κατάλογος καρτών
+    Σήμερα: η κάρτα έχει μόνο kind, type, rfidTag, χωρίς όνομα.
+    Θέλουμε: είδος με όνομα και εικόνα (π.χ. "Ρέπλικα Ακρόπολη").
+    → GET / POST / PUT /card-designs
+
+14. Κομμάτια στην αποθήκη
+    Σήμερα: κάθε κάρτα πρέπει να ανήκει σε οργανισμό, χωρίς αριθμό.
+    Θέλουμε: "φτιάξε 10 κομμάτια" με RFID και αριθμό (#001), στην αποθήκη,
+    και δώσε / πάρε πίσω.
+    → scan_objects.org_id nullable, POST /card-designs/{id}/pieces,
+    PUT /scan-objects/{id}/organisation, GET /scan-objects (με αναζήτηση RFID)
+
+15. Sets
+    Σήμερα: παραγγελία + fulfil φτιάχνει ΝΕΕΣ κάρτες χωρίς RFID. Η κάρτα δεν ξέρει
+    από ποιο set ήρθε.
+    Θέλουμε: set από είδη του καταλόγου, "Give set" από την αποθήκη (με κουτί αν θέλουμε),
+    "Take back set", και η κάρτα να ξέρει το set της.
+    → POST / PUT /sets {items: [{designId, quantity}]}, POST /sets/{id}/give,
+    POST /given-sets/{id}/take-back, setId στην κάρτα
+    ❓ Τι κάνουμε με το σημερινό order + fulfil;
+
+16. Όλα τα σύνολα του Overview σε μία κλήση
+    → GET /platform/summary

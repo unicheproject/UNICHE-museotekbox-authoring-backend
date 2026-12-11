@@ -99,6 +99,8 @@ class CardSetUseCasesTest {
         assertInvalid("Colours", null, "At least one item");
         assertInvalid("Colours", List.of(), "At least one item");
         assertInvalid("Colours", Collections.nCopies(101, RED), "At most 100");
+        assertInvalid("Colours", Collections.nCopies(100, new CardDesignInput("COLOURED_CARD", "Red card", 11, "RED", null, null)),
+                "A set can have at most 1000 cards in all, so that it can be ordered; this one has 1100");
         assertInvalid("Colours", Arrays.asList(RED, null), "Item 2 is empty");
     }
 

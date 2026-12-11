@@ -5,7 +5,6 @@ import com.museotek.box.domain.collection.CollectionNotFoundException;
 import com.museotek.box.domain.collection.ScanObjectCollection;
 import com.museotek.box.infrastructure.repository.ScanObjectCollectionRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -20,7 +19,6 @@ public class GetCollectionQuery {
         this.collectionRepository = collectionRepository;
     }
 
-    @Transactional(readOnly = true)
     public ScanObjectCollection execute(UUID orgId, Long collectionId) {
         orgAccessGuard.requireAccess(orgId);
         return collectionRepository.findByIdAndOrgId(collectionId, orgId)

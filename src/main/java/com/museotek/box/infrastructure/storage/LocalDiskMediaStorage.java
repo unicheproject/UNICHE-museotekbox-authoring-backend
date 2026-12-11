@@ -47,6 +47,12 @@ public class LocalDiskMediaStorage implements MediaStorage {
             Files.createDirectories(target.getParent());
             Files.copy(content, target);
         } catch (IOException e) {
+            // A failed copy (disk full, upload cut off) can leave part of the file behind, with no row pointing at it.
+            try {
+                Files.deleteIfExists(target);
+            } catch (IOException cleanup) {
+                e.addSuppressed(cleanup);
+            }
             throw new UncheckedIOException("Failed to store media file " + storedFilename, e);
         }
         return storedFilename;

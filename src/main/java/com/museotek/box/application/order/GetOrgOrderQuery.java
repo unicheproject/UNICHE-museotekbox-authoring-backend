@@ -5,7 +5,6 @@ import com.museotek.box.domain.order.CardOrder;
 import com.museotek.box.domain.order.OrderNotFoundException;
 import com.museotek.box.infrastructure.repository.CardOrderRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -21,7 +20,6 @@ public class GetOrgOrderQuery {
         this.orderRepository = orderRepository;
     }
 
-    @Transactional(readOnly = true)
     public CardOrder execute(UUID orgId, Long orderId) {
         orgAccessGuard.requireManager(orgId);
         return orderRepository.findWithItemsById(orderId)

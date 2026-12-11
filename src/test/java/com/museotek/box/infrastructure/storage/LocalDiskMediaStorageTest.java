@@ -5,6 +5,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.Resource;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.SequenceInputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,6 +39,23 @@ class LocalDiskMediaStorageTest {
         Resource loaded = storage.load(storedFilename);
         assertThat(loaded).isNotNull();
         assertThat(loaded.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("picture");
+    }
+
+    @Test
+    void store_thatFailsHalfway_leavesNoPartialFile() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        InputStream cutOff = new SequenceInputStream(bytes("the first half"), new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw new IOException("connection reset");
+            }
+        });
+
+        assertThatThrownBy(() -> storage().store(orgId, ".mp3", cutOff)).isInstanceOf(UncheckedIOException.class);
+
+        try (var files = Files.list(root.resolve(orgId.toString()))) {
+            assertThat(files).isEmpty();
+        }
     }
 
     @Test

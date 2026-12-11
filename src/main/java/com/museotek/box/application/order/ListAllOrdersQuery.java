@@ -5,7 +5,6 @@ import com.museotek.box.domain.order.CardOrder;
 import com.museotek.box.domain.order.CardOrderStatus;
 import com.museotek.box.infrastructure.repository.CardOrderRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -21,7 +20,6 @@ public class ListAllOrdersQuery {
         this.orderRepository = orderRepository;
     }
 
-    @Transactional(readOnly = true)
     public List<CardOrder> execute(CardOrderStatus status) {
         platformAdminGuard.requirePlatformAdmin();
         if (status == null) {

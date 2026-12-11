@@ -4,7 +4,6 @@ import com.museotek.box.application.orgaccess.OrgAccessGuard;
 import com.museotek.box.domain.collection.ScanObjectCollection;
 import com.museotek.box.infrastructure.repository.ScanObjectCollectionRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +20,6 @@ public class ListCollectionsQuery {
         this.collectionRepository = collectionRepository;
     }
 
-    @Transactional(readOnly = true)
     public List<ScanObjectCollection> execute(UUID orgId) {
         orgAccessGuard.requireAccess(orgId);
         return collectionRepository.findByOrgIdOrderByNameAsc(orgId);

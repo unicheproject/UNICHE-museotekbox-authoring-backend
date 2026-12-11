@@ -40,10 +40,16 @@ final class CardSetRules {
         return trimmed;
     }
 
-    /** The items, checked and in the order sent. A set needs at least one. */
+    /** The items, checked and in the order sent. A set needs at least one, and must fit in one order. */
     static List<CardSetItem> requireItems(List<CardDesignInput> inputs) {
-        return CardDesignRules.requireLines(inputs, InvalidCardSetException::new).stream()
+        List<CardSetItem> items = CardDesignRules.requireLines(inputs, InvalidCardSetException::new).stream()
                 .map(line -> CardSetItem.of(line.design(), line.quantity()))
                 .toList();
+        int total = items.stream().mapToInt(CardSetItem::getQuantity).sum();
+        if (total > CardDesignRules.MAX_ORDER_CARDS) {
+            throw new InvalidCardSetException("A set can have at most " + CardDesignRules.MAX_ORDER_CARDS
+                    + " cards in all, so that it can be ordered; this one has " + total);
+        }
+        return items;
     }
 }

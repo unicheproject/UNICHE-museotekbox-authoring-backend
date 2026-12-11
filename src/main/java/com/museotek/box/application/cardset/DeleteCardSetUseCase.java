@@ -7,7 +7,10 @@ import com.museotek.box.infrastructure.repository.CardSetRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Removes a set from the catalogue, with its items. Platform admins only. Nothing else points at a set yet. */
+/**
+ * Removes a set from the catalogue, with its items. Platform admins only. Orders placed from the set keep their own
+ * copy of its lines and its name; the database only clears their link to it ({@code card_orders.set_id}).
+ */
 @Service
 public class DeleteCardSetUseCase {
 

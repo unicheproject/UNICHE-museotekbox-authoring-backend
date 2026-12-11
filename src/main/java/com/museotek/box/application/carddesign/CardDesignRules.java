@@ -21,6 +21,9 @@ public final class CardDesignRules {
 
     public static final int MAX_LINES = 100;
     public static final int MAX_QUANTITY = 10_000;
+    // Fulfilling creates one row per card, so an order stays a size one request can create. A set is held to the
+    // same total, or it could never be ordered.
+    public static final int MAX_ORDER_CARDS = 1000;
     private static final int MAX_TEXT_LENGTH = 255;
     private static final List<CardKind> ORDERABLE_KINDS =
             Arrays.stream(CardKind.values()).filter(CardKind::isOrderable).toList();
