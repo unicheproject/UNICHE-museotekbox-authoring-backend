@@ -635,6 +635,19 @@ class ExperienceDocumentValidatorTest {
     }
 
     @Test
+    void startCardOnASceneThatIsNotTheStartScene_isRejected() {
+        SceneDocument start = new SceneDocument("1", "Start", 0, true, new CardDocument("COLOURED_CARD", "RED"),
+                List.of(), List.of());
+        SceneDocument second = new SceneDocument("2", "Second", 1, false, new CardDocument("COLOURED_CARD", "GREEN"),
+                List.of(), List.of());
+
+        ExperienceValidationResult result = validator.validate(document(List.of(start, second)), EMPTY_PROJECT_CONTEXT);
+
+        assertThat(result.errors()).containsExactly(
+                "scene '2' has a start card, but only the start scene can have one");
+    }
+
+    @Test
     void newKeyBehindProjectCounter_isRejected() {
         ExperienceWriteContext context = new ExperienceWriteContext(Set.of(), Set.of(), Set.of(), 5, 1, 1, null, Map.of());
         ExperienceDocument document = document(List.of(

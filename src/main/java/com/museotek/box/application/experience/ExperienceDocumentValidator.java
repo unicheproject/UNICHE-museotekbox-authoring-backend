@@ -237,12 +237,16 @@ public class ExperienceDocumentValidator {
     }
 
     // Every target_scene_key/target_block_key/trigger_block_key must resolve to something
-    // in the document, and exactly one scene must be the start scene.
+    // in the document, and exactly one scene must be the start scene. Only the start scene has a start card: it is
+    // the card that picks the experience on a Box, so on any other scene it would never be used.
     private void validateGraph(ExperienceDocument document, List<String> errors) {
         int startSceneCount = 0;
         for (SceneDocument scene : document.scenes()) {
             if (scene.isStart()) {
                 startSceneCount++;
+            } else if (scene.startCard() != null) {
+                errors.add("scene '" + scene.sceneKey() + "' has a start card, but only the start scene can have one");
+                continue;
             }
             validateCard(scene.startCard(), "scene '" + scene.sceneKey() + "' start card", errors);
         }

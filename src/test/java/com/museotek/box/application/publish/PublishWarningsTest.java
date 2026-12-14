@@ -4,6 +4,7 @@ import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceFlow;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.rule.Rule;
+import com.museotek.box.domain.rule.RuleDestination;
 import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.rule.RuleTrigger;
 import com.museotek.box.domain.scanobject.CardRef;
@@ -101,6 +102,59 @@ class PublishWarningsTest {
 
         when(experienceFlowRepository.findById(projectId)).thenReturn(Optional.of(flow(ExperienceOutput.DISPLAY)));
         assertThat(publishWarnings.find(orgId, projectId)).isEmpty();
+    }
+
+    @Test
+    void scenesNoRuleLeadsTo_fromTheStartScene_areWarned() {
+        when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(
+                card(CardKind.ACTION_ROLE, "EXIT", "04E1"), card(CardKind.ACTION_ROLE, "A", "04A1")));
+        Scene start = scene(1L, "1", "Start");
+        start.setStart(true);
+        Scene roomA = scene(2L, "2", "Room A");
+        Scene roomB = scene(3L, "3", "Room B");
+        Scene roomC = scene(4L, "4", "Room C");
+        Scene orphan = scene(5L, "5", "Orphan");
+        Scene onlyFromOrphan = scene(6L, "6", "Only from orphan");
+        when(sceneRepository.findByProjectIdOrderByPositionAsc(projectId))
+                .thenReturn(List.of(start, roomA, roomB, roomC, orphan, onlyFromOrphan));
+        when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(List.of(
+                goTo(start, "2"), random(roomA, List.of("3", "4")), goTo(roomB, "1"), goTo(orphan, "6"),
+                goTo(onlyFromOrphan, "5")));
+
+        assertThat(publishWarnings.find(orgId, projectId)).containsExactly(
+                "scene '5' (Orphan) can't be reached: no rule leads to it from the start scene, so no visitor will see it",
+                "scene '6' (Only from orphan) can't be reached: no rule leads to it from the start scene, so no visitor"
+                        + " will see it");
+    }
+
+    @Test
+    void startCardOnASceneThatIsNotTheStartScene_isNotWarnedAbout() {
+        when(scanObjectRepository.findByOrgId(orgId)).thenReturn(List.of(
+                card(CardKind.ACTION_ROLE, "EXIT", "04E1"), card(CardKind.ACTION_ROLE, "A", "04A1")));
+        Scene start = scene(1L, "1", "Start");
+        start.setStart(true);
+        Scene second = scene(2L, "2", "Second");
+        second.setStartCard(new CardRef(CardKind.COLOURED_CARD, "RED"));
+        when(sceneRepository.findByProjectIdOrderByPositionAsc(projectId)).thenReturn(List.of(start, second));
+        when(ruleRepository.findBySceneIdInOrderByPositionAsc(anyCollection())).thenReturn(List.of(goTo(start, "2")));
+
+        assertThat(publishWarnings.find(orgId, projectId)).isEmpty();
+    }
+
+    private static Rule goTo(Scene scene, String target) {
+        Rule rule = new Rule();
+        rule.setScene(scene);
+        rule.setDestinationType(RuleDestination.GO_TO);
+        rule.setTargetSceneKey(target);
+        return rule;
+    }
+
+    private static Rule random(Scene scene, List<String> targets) {
+        Rule rule = new Rule();
+        rule.setScene(scene);
+        rule.setDestinationType(RuleDestination.GO_TO_RANDOM);
+        rule.setTargetSceneKeys(targets);
+        return rule;
     }
 
     private static ExperienceFlow flow(ExperienceOutput output) {

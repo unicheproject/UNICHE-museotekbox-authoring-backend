@@ -158,8 +158,8 @@ Second pass, looking for rules that are stricter than real use needs, or two par
 
 | # | Item | Where | Status |
 |---|------|-------|--------|
-| 4.1 | Scenes nobody can reach (no GO_TO / GO_TO_RANDOM leads there) publish without any notice. Fits as a non-blocking warning. | `PublishWarnings` | open |
-| 4.2 | A start card on a scene that isn't the start scene is accepted and stored, and can cause a confusing "no tagged card" warning. Reject it, or ignore it unless the scene is the start scene. | `ExperienceDocumentValidator`, `SaveExperienceUseCase.upsertScene` | open |
+| 4.1 | Scenes nobody can reach (no GO_TO / GO_TO_RANDOM leads there) publish without any notice. Fits as a non-blocking warning. | `PublishWarnings` | fixed (uncommitted, 2026-12-14): warned, following GO_TO / GO_TO_RANDOM from the start scene |
+| 4.2 | A start card on a scene that isn't the start scene is accepted and stored, and can cause a confusing "no tagged card" warning. Reject it, or ignore it unless the scene is the start scene. | `ExperienceDocumentValidator`, `SaveExperienceUseCase.upsertScene` | fixed (uncommitted, 2026-12-14): save rejects it; the warning only looks at the start scene's card |
 | 4.3 | Renaming a Box doesn't tell the Box or its display, so they show the old name until the next sync. One line: publish `BoxesNeedSyncEvent`. | `UpdateBoxUseCase.java:35` | fixed (uncommitted, 2026-12-11) |
 | 4.4 | A card set can hold more cards than an order allows (1000), so it can never be ordered. Check the total when a set is saved. | `CardSetRules.requireItems` | fixed (uncommitted, 2026-12-11) |
 | 4.5 | A failed media upload (disk full) leaves a partial file on disk with no row pointing at it. `Files.deleteIfExists(target)` in the catch block. | `LocalDiskMediaStorage.store` | fixed (uncommitted, 2026-12-11) |

@@ -4,6 +4,7 @@ import com.museotek.box.domain.carddesign.CardKind;
 import com.museotek.box.domain.experience.ExperienceFlow;
 import com.museotek.box.domain.experience.ExperienceOutput;
 import com.museotek.box.domain.rule.Rule;
+import com.museotek.box.domain.rule.RuleDestination;
 import com.museotek.box.domain.rule.RuleEffect;
 import com.museotek.box.domain.scanobject.ActionRole;
 import com.museotek.box.domain.scanobject.CardRef;
@@ -14,10 +15,14 @@ import com.museotek.box.infrastructure.repository.ScanObjectRepository;
 import com.museotek.box.infrastructure.repository.SceneRepository;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -31,6 +36,7 @@ import java.util.stream.Collectors;
  *       can trigger it;</li>
  *   <li>a scene waits for both answer cards (A, B, C, D) and RIGHT/WRONG cards: a scene usually asks one kind of
  *       question, so mixing them is probably a mistake;</li>
+ *   <li>a scene no rule leads to, starting from the start scene, so no visitor ever sees it;</li>
  *   <li>a Box-only experience has a REPLY with no sound or Box video: without a screen the Box may have nothing to
  *       show for it (depends on what the Box can output, still to agree with the Box team).</li>
  * </ul>
@@ -68,7 +74,8 @@ public class PublishWarnings {
 
         List<Scene> scenes = sceneRepository.findByProjectIdOrderByPositionAsc(projectId);
         Set<CardRef> used = new LinkedHashSet<>();
-        scenes.stream().map(Scene::getStartCard).forEach(used::add);
+        // only the start scene's: a start card elsewhere (saved before saves refused it) is never used
+        scenes.stream().filter(Scene::isStart).map(Scene::getStartCard).forEach(used::add);
         List<Long> sceneIds = scenes.stream().map(Scene::getId).toList();
         List<Rule> rules = ruleRepository.findBySceneIdInOrderByPositionAsc(sceneIds);
         rules.stream().map(Rule::getCard).forEach(used::add);
@@ -89,6 +96,11 @@ public class PublishWarnings {
             }
         }
 
+        for (Scene scene : unreachableScenes(scenes, rules)) {
+            warnings.add("scene '" + scene.getSceneKey() + "' (" + scene.getName() + ") can't be reached: no rule leads"
+                    + " to it from the start scene, so no visitor will see it");
+        }
+
         ExperienceFlow flow = experienceFlowRepository.findById(projectId).orElse(null);
         if (flow != null && flow.getOutput() == ExperienceOutput.BOX) {
             for (Rule rule : rules) {
@@ -106,6 +118,52 @@ public class PublishWarnings {
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    // Follows GO_TO and GO_TO_RANDOM from the start scene; every scene not reached that way, in editor order. A scene
+    // only reached from another unreachable scene is unreachable too. Conditions are ignored: a rule that leads
+    // somewhere counts even if it may never run. With no start scene (a publish gap of its own) nothing is warned.
+    private static List<Scene> unreachableScenes(List<Scene> scenes, List<Rule> rules) {
+        Scene start = null;
+        Map<String, Scene> byKey = new HashMap<>();
+        for (Scene scene : scenes) {
+            byKey.put(scene.getSceneKey(), scene);
+            if (scene.isStart()) {
+                start = scene;
+            }
+        }
+        if (start == null) {
+            return List.of();
+        }
+        Map<Long, List<String>> targetsByScene = new HashMap<>();
+        for (Rule rule : rules) {
+            List<String> targets = targetsByScene.computeIfAbsent(rule.getScene().getId(), id -> new ArrayList<>());
+            if (rule.getDestinationType() == RuleDestination.GO_TO && rule.getTargetSceneKey() != null) {
+                targets.add(rule.getTargetSceneKey());
+            } else if (rule.getDestinationType() == RuleDestination.GO_TO_RANDOM && rule.getTargetSceneKeys() != null) {
+                targets.addAll(rule.getTargetSceneKeys());
+            }
+        }
+        Set<Long> reached = new HashSet<>();
+        Deque<Scene> toVisit = new ArrayDeque<>();
+        reached.add(start.getId());
+        toVisit.add(start);
+        while (!toVisit.isEmpty()) {
+            Scene current = toVisit.poll();
+            for (String key : targetsByScene.getOrDefault(current.getId(), List.of())) {
+                Scene target = byKey.get(key);
+                if (target != null && reached.add(target.getId())) {
+                    toVisit.add(target);
+                }
+            }
+        }
+        List<Scene> unreachable = new ArrayList<>();
+        for (Scene scene : scenes) {
+            if (!reached.contains(scene.getId())) {
+                unreachable.add(scene);
+            }
+        }
+        return unreachable;
     }
 
     // The scenes with a rule waiting for an action role card of one of these types.
