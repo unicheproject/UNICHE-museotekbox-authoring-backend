@@ -9,10 +9,13 @@ public record OrgMemberResponse(
         String email,
         String displayName,
         String role,
-        Instant since
+        String status,
+        Instant since,
+        Instant lastSeenAt
 ) {
 
     public static OrgMemberResponse from(OrgMemberView view) {
-        return new OrgMemberResponse(view.userId(), view.email(), view.displayName(), view.role(), view.since());
+        return new OrgMemberResponse(view.userId(), view.email(), view.displayName(), view.role(), view.status(), view.since(),
+                view.lastSeenAt());
     }
 }

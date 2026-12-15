@@ -3,17 +3,28 @@ package com.museotek.box.application.organisation;
 import java.time.Instant;
 
 /**
- * A user associated with an organisation, synthesized from two separate Catalogue reads (org
- * managers + accepted invitations across the org's projects) — not a single Catalogue DTO.
- * {@code userId}/{@code displayName} are null for a CURATOR row: an accepted invitation carries
- * only the invitee's email, since Catalogue has no bulk membership-listing endpoint to source a
- * userId from.
+ * A user associated with an organisation, put together from Catalogue (the org's managers, plus the invitations on
+ * the org's Museotek Box projects) and our own {@code users} table (name and last seen).
+ * <ul>
+ *   <li>{@code userId}: Catalogue's id, only for a manager; an invitation carries only an email.</li>
+ *   <li>{@code displayName}: Catalogue's for a manager, else the name from the person's last Museotek Box login;
+ *       null for someone who never logged in.</li>
+ *   <li>{@code role}: MANAGER, or the invitation's role (CURATOR, the only project role Catalogue has).</li>
+ *   <li>{@code status}: ACTIVE (a manager, or an accepted invitation) or INVITED (a pending invitation, not expired).</li>
+ *   <li>{@code since}: when the manager role was granted, or when the invitation was sent.</li>
+ *   <li>{@code lastSeenAt}: the last request the person made to Museotek Box, not to the platform as a whole; null if
+ *       never.</li>
+ * </ul>
  */
 public record OrgMemberView(
         String userId,
         String email,
         String displayName,
         String role,
-        Instant since
+        String status,
+        Instant since,
+        Instant lastSeenAt
 ) {
+    public static final String ACTIVE = "ACTIVE";
+    public static final String INVITED = "INVITED";
 }
