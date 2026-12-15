@@ -21,6 +21,10 @@ public interface BoxRepository extends JpaRepository<Box, Long> {
 
     List<Box> findByOrgId(UUID orgId);
 
+    // How many Boxes each of these organisations has; an organisation with none is left out.
+    @Query("select b.orgId as orgId, count(b) as total from Box b where b.orgId in :orgIds group by b.orgId")
+    List<OrgCount> countByOrg(@Param("orgIds") Collection<UUID> orgIds);
+
     // Scoped by construction: a wrong-org guess against Box's low-cardinality Long id 404s here
     // rather than via a post-fetch comparison, since ids are sequential/guessable unlike a UUID.
     Optional<Box> findByIdAndOrgId(Long id, UUID orgId);

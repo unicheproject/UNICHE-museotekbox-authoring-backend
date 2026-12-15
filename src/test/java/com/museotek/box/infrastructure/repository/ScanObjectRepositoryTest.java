@@ -44,6 +44,27 @@ class ScanObjectRepositoryTest {
     }
 
     @Test
+    void countPiecesByOrg_countsEveryKindButDrafts_perOrganisation() {
+        UUID museum = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        UUID notAsked = UUID.randomUUID();
+        card(museum, null);
+        card(museum, null);
+        ScanObject draft = new ScanObject();
+        draft.setKind(CardKind.DRAFT);
+        draft.setOrgId(museum);
+        em.persistAndFlush(draft);
+        card(other, null);
+        card(notAsked, null);
+
+        assertThat(scanObjectRepository.countPiecesByOrg(Set.of(museum, other, UUID.randomUUID())))
+                .extracting(OrgCount::getOrgId, OrgCount::getTotal)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(museum, 2L),
+                        org.assertj.core.groups.Tuple.tuple(other, 1L));
+    }
+
+    @Test
     void aSecondCardWithTheSameTag_isRefusedByNameOfItsConstraint() {
         String tag = "T-" + UUID.randomUUID();
         card(UUID.randomUUID(), tag);

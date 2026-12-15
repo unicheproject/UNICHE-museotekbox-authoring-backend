@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -107,6 +108,16 @@ class BoxRepositoryTest {
         assertThat(boxRepository.lockIdsByAssignedProject(project.getId())).containsExactly(first.getId(), second.getId());
         assertThat(boxRepository.lockById(first.getId())).contains(first.getId());
         assertThat(boxRepository.lockById(-1L)).isEmpty();
+    }
+
+    @Test
+    void countByOrg_countsEachOrganisationsBoxes() {
+        box();
+        box();
+
+        assertThat(boxRepository.countByOrg(List.of(orgId, UUID.randomUUID())))
+                .extracting(OrgCount::getOrgId, OrgCount::getTotal)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(orgId, 2L));
     }
 
     private Project project() {

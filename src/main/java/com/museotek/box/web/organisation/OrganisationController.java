@@ -2,6 +2,7 @@ package com.museotek.box.web.organisation;
 
 import com.museotek.box.application.organisation.GetOrganisationQuery;
 import com.museotek.box.application.organisation.ListOrgMembersQuery;
+import com.museotek.box.application.organisation.OrganisationViews;
 import com.museotek.box.application.organisation.ListOrganisationsQuery;
 import com.museotek.box.application.project.CreateProjectUseCase;
 import com.museotek.box.application.project.ListDeletedProjectsForOrgQuery;
@@ -35,6 +36,7 @@ public class OrganisationController {
     private final ListDeletedProjectsForOrgQuery listDeletedProjectsForOrgQuery;
     private final CreateProjectUseCase createProjectUseCase;
     private final ListOrgMembersQuery listOrgMembersQuery;
+    private final OrganisationViews organisationViews;
     private final String toolSlug;
 
     public OrganisationController(
@@ -44,6 +46,7 @@ public class OrganisationController {
             ListDeletedProjectsForOrgQuery listDeletedProjectsForOrgQuery,
             CreateProjectUseCase createProjectUseCase,
             ListOrgMembersQuery listOrgMembersQuery,
+            OrganisationViews organisationViews,
             @Value("${uniche.tool.slug}") String toolSlug
     ) {
         this.listOrganisationsQuery = listOrganisationsQuery;
@@ -52,19 +55,23 @@ public class OrganisationController {
         this.listDeletedProjectsForOrgQuery = listDeletedProjectsForOrgQuery;
         this.createProjectUseCase = createProjectUseCase;
         this.listOrgMembersQuery = listOrgMembersQuery;
+        this.organisationViews = organisationViews;
         this.toolSlug = toolSlug;
     }
 
-    /** Platform admins get every organisation; anyone else only the organisations they can reach. */
+    /**
+     * Platform admins get every organisation; anyone else only the organisations they can reach. Managers and counts
+     * only for the ones the caller can manage.
+     */
     @GetMapping
     public List<OrganisationResponse> listOrganisations() {
-        return listOrganisationsQuery.execute().stream().map(OrganisationResponse::from).toList();
+        return organisationViews.of(listOrganisationsQuery.execute()).stream().map(OrganisationResponse::from).toList();
     }
 
     @GetMapping("/{orgId}")
     public OrganisationResponse getOrganisation(@PathVariable UUID orgId) {
         CatalogueOrganisationDto organisation = getOrganisationQuery.execute(orgId);
-        return OrganisationResponse.from(organisation);
+        return OrganisationResponse.from(organisationViews.of(organisation));
     }
 
     /** Museotek Box projects only, each with whether it was ever published and the Boxes it is assigned to. */

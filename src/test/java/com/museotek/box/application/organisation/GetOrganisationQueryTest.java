@@ -20,7 +20,7 @@ class GetOrganisationQueryTest {
     @Test
     void execute_returnsWhatCatalogueClientReturns() {
         UUID orgId = UUID.randomUUID();
-        CatalogueOrganisationDto dto = new CatalogueOrganisationDto(orgId.toString(), "Museum of Antiquities", "moa", "ACTIVE");
+        CatalogueOrganisationDto dto = new CatalogueOrganisationDto(orgId.toString(), "Museum of Antiquities", "moa", "ACTIVE", null);
         when(catalogueClient.getOrganisation(orgId)).thenReturn(dto);
 
         assertThat(query.execute(orgId)).isSameAs(dto);

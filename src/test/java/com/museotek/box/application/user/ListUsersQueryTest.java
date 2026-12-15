@@ -39,8 +39,8 @@ class ListUsersQueryTest {
     @Test
     void everyLoginAndEveryMember_onceEach_withTheirOrganisations_sortedByName() {
         when(catalogueClient.listOrganisations()).thenReturn(List.of(
-                new CatalogueOrganisationDto(museumA.toString(), "Museum A", "a", "ACTIVE"),
-                new CatalogueOrganisationDto(museumB.toString(), "Museum B", "b", "ACTIVE")));
+                new CatalogueOrganisationDto(museumA.toString(), "Museum A", "a", "ACTIVE", null),
+                new CatalogueOrganisationDto(museumB.toString(), "Museum B", "b", "ACTIVE", null)));
         when(collector.forOrgs(List.of(museumA, museumB))).thenReturn(Map.of(
                 museumA, List.of(
                         new OrgMemberView("u-1", "maria@museum.gr", "Maria", "MANAGER", "ACTIVE", T1, T2),

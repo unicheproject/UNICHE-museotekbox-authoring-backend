@@ -25,7 +25,7 @@ class OrgAccessGuardTest {
     @Test
     void success_returnsOrganisationFromCatalogue() {
         UUID orgId = UUID.randomUUID();
-        CatalogueOrganisationDto dto = new CatalogueOrganisationDto(orgId.toString(), "Mobics", "mobics", "ACTIVE");
+        CatalogueOrganisationDto dto = new CatalogueOrganisationDto(orgId.toString(), "Mobics", "mobics", "ACTIVE", null);
         when(catalogueClient.getOrganisation(orgId)).thenReturn(dto);
 
         CatalogueOrganisationDto result = guard.requireAccess(orgId);
@@ -52,7 +52,7 @@ class OrgAccessGuardTest {
     @Test
     void requireManager_managerOfOrg_returnsOrganisation() {
         UUID orgId = UUID.randomUUID();
-        CatalogueOrganisationDto dto = new CatalogueOrganisationDto(orgId.toString(), "Mobics", "mobics", "ACTIVE");
+        CatalogueOrganisationDto dto = new CatalogueOrganisationDto(orgId.toString(), "Mobics", "mobics", "ACTIVE", null);
         when(catalogueClient.getOrganisation(orgId)).thenReturn(dto);
         when(catalogueClient.getMeAuthorization()).thenReturn(me(false, List.of(orgId.toString())));
 
