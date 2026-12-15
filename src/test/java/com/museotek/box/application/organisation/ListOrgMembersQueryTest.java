@@ -31,8 +31,9 @@ class ListOrgMembersQueryTest {
 
     private final CatalogueClient catalogueClient = mock(CatalogueClient.class);
     private final UserRepository userRepository = mock(UserRepository.class);
-    private final ListOrgMembersQuery query = new ListOrgMembersQuery(catalogueClient, new CatalogueCalls(),
+    private final OrgMembersCollector collector = new OrgMembersCollector(catalogueClient, new CatalogueCalls(),
             userRepository, Clock.fixed(NOW, ZoneOffset.UTC), "museotekbox");
+    private final ListOrgMembersQuery query = new ListOrgMembersQuery(collector);
 
     private final UUID orgId = UUID.randomUUID();
     private final UUID boxProject = UUID.randomUUID();
@@ -75,6 +76,28 @@ class ListOrgMembersQueryTest {
                 invitation("eleni@museum.gr", "PENDING", NOW.plusSeconds(3600))));
 
         assertThat(query.execute(orgId)).containsExactly(
+                new OrgMemberView(null, "eleni@museum.gr", null, "CURATOR", "INVITED", T1, null));
+    }
+
+    @Test
+    void severalOrgs_eachGetTheirOwnMembers_fromOneRoundOfInvitationCalls() {
+        UUID otherOrg = UUID.randomUUID();
+        when(catalogueClient.listProjectsForOrg(orgId)).thenReturn(List.of(project(boxProject, "museotekbox")));
+        when(catalogueClient.listProjectsForOrg(otherOrg)).thenReturn(List.of(project(otherBoxProject, "museotekbox")));
+        when(catalogueClient.listOrgManagers(otherOrg)).thenReturn(List.of(
+                new CatalogueManagerDto("u-2", "nikos@museum.gr", "Nikos", T2)));
+        when(catalogueClient.listInvitationsForProject(boxProject)).thenReturn(List.of(
+                invitation("nikos@museum.gr", "ACCEPTED", null)));
+        when(catalogueClient.listInvitationsForProject(otherBoxProject)).thenReturn(List.of(
+                invitation("eleni@museum.gr", "PENDING", NOW.plusSeconds(60))));
+
+        var members = collector.forOrgs(List.of(orgId, otherOrg));
+
+        assertThat(members.keySet()).containsExactly(orgId, otherOrg);
+        assertThat(members.get(orgId)).containsExactly(
+                new OrgMemberView(null, "nikos@museum.gr", null, "CURATOR", "ACTIVE", T1, null));
+        assertThat(members.get(otherOrg)).containsExactly(
+                new OrgMemberView("u-2", "nikos@museum.gr", "Nikos", "MANAGER", "ACTIVE", T2, null),
                 new OrgMemberView(null, "eleni@museum.gr", null, "CURATOR", "INVITED", T1, null));
     }
 
