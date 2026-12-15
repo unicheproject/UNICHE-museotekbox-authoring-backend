@@ -51,6 +51,25 @@ class DisplaySessionRepositoryTest {
     }
 
     @Test
+    void boxIdsWithActiveSession_onlyThoseWithOneThatIsNotRevokedOrExpired() {
+        Box paired = box("A");
+        Box twice = box("B");
+        Box expired = box("C");
+        Box revoked = box("D");
+        Box none = box("E");
+        session(paired, "p", NOW.minusSeconds(10), NOW.plus(Duration.ofDays(1)));
+        session(twice, "t1", NOW.minusSeconds(10), NOW.plus(Duration.ofDays(1)));
+        session(twice, "t2", NOW.minusSeconds(20), NOW.plus(Duration.ofDays(1)));
+        session(expired, "e", NOW.minusSeconds(30), NOW);
+        session(revoked, "r", NOW.minusSeconds(40), NOW.plus(Duration.ofDays(1))).setRevokedAt(NOW);
+        em.flush();
+
+        assertThat(sessionRepository.findBoxIdsWithActiveSession(
+                List.of(paired.getId(), twice.getId(), expired.getId(), revoked.getId(), none.getId()), NOW))
+                .containsExactlyInAnyOrder(paired.getId(), twice.getId());
+    }
+
+    @Test
     void findByTokenHash_leavesOutRevoked() {
         Box box = box("A");
         session(box, "live", NOW, NOW.plus(Duration.ofDays(1)));

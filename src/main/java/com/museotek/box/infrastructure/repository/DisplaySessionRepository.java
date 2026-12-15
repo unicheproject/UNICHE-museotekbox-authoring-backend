@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,13 @@ public interface DisplaySessionRepository extends JpaRepository<DisplaySession, 
             order by d.createdAt asc
             """)
     List<DisplaySession> findActive(@Param("boxId") Long boxId, @Param("now") Instant now);
+
+    // Which of these Boxes have a display that still works (the same rule as findActive).
+    @Query("""
+            select distinct d.boxId from DisplaySession d
+            where d.boxId in :boxIds and d.revokedAt is null and d.expiresAt > :now
+            """)
+    List<Long> findBoxIdsWithActiveSession(@Param("boxIds") Collection<Long> boxIds, @Param("now") Instant now);
 
     Optional<DisplaySession> findByIdAndBoxIdAndRevokedAtIsNull(UUID id, Long boxId);
 

@@ -156,8 +156,11 @@ class BoxSocketHandlerTest {
         FakeSession box = box();
         FakeSession display = display();
         assertThat(box.lastMessage().get("payload").get("connected").asBoolean()).isTrue();
+        assertThat(connections.isDisplayConnected(7L)).isTrue();
 
         displays.afterConnectionClosed(display, CloseStatus.GOING_AWAY);
+
+        assertThat(connections.isDisplayConnected(7L)).isFalse();
 
         assertThat(box.lastMessage().get("type").asText()).isEqualTo("display.presence");
         assertThat(box.lastMessage().get("payload").get("connected").asBoolean()).isFalse();

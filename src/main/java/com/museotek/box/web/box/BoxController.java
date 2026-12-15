@@ -1,6 +1,7 @@
 package com.museotek.box.web.box;
 
 import com.museotek.box.application.box.AssignProjectToBoxUseCase;
+import com.museotek.box.application.box.BoxViews;
 import com.museotek.box.application.box.CreateBoxUseCase;
 import com.museotek.box.application.box.DeleteBoxUseCase;
 import com.museotek.box.application.box.GetBoxQuery;
@@ -39,6 +40,7 @@ public class BoxController {
     private final ListBoxProjectsQuery listBoxProjectsQuery;
     private final AssignProjectToBoxUseCase assignProjectToBoxUseCase;
     private final UnassignProjectFromBoxUseCase unassignProjectFromBoxUseCase;
+    private final BoxViews boxViews;
 
     public BoxController(
             CreateBoxUseCase createBoxUseCase,
@@ -48,7 +50,8 @@ public class BoxController {
             DeleteBoxUseCase deleteBoxUseCase,
             ListBoxProjectsQuery listBoxProjectsQuery,
             AssignProjectToBoxUseCase assignProjectToBoxUseCase,
-            UnassignProjectFromBoxUseCase unassignProjectFromBoxUseCase
+            UnassignProjectFromBoxUseCase unassignProjectFromBoxUseCase,
+            BoxViews boxViews
     ) {
         this.createBoxUseCase = createBoxUseCase;
         this.listBoxesForOrgQuery = listBoxesForOrgQuery;
@@ -58,19 +61,20 @@ public class BoxController {
         this.listBoxProjectsQuery = listBoxProjectsQuery;
         this.assignProjectToBoxUseCase = assignProjectToBoxUseCase;
         this.unassignProjectFromBoxUseCase = unassignProjectFromBoxUseCase;
+        this.boxViews = boxViews;
     }
 
     @PostMapping
     public ResponseEntity<BoxResponse> createBox(@PathVariable UUID orgId, @Valid @RequestBody CreateBoxRequest request) {
         var created = createBoxUseCase.execute(orgId, request.name(), request.serialNumber());
-        BoxResponse response = BoxResponse.from(created);
+        BoxResponse response = BoxResponse.from(boxViews.of(created));
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping
     public List<BoxResponse> listBoxes(@PathVariable UUID orgId) {
         List<Box> boxes = listBoxesForOrgQuery.execute(orgId);
-        return boxes.stream()
+        return boxViews.of(boxes).stream()
                 .map(BoxResponse::from)
                 .toList();
     }
@@ -78,13 +82,13 @@ public class BoxController {
     @GetMapping("/{boxId}")
     public BoxResponse getBox(@PathVariable UUID orgId, @PathVariable Long boxId) {
         Box box = getBoxQuery.execute(orgId, boxId);
-        return BoxResponse.from(box);
+        return BoxResponse.from(boxViews.of(box));
     }
 
     @PatchMapping("/{boxId}")
     public BoxResponse updateBox(@PathVariable UUID orgId, @PathVariable Long boxId, @Valid @RequestBody UpdateBoxRequest request) {
         var updated = updateBoxUseCase.execute(orgId, boxId, request.name(), request.serialNumber());
-        return BoxResponse.from(updated);
+        return BoxResponse.from(boxViews.of(updated));
     }
 
     @DeleteMapping("/{boxId}")

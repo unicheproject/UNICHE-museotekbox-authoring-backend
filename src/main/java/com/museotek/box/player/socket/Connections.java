@@ -3,6 +3,7 @@ package com.museotek.box.player.socket;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.museotek.box.application.box.BoxKeyChangedEvent;
 import com.museotek.box.application.box.BoxesNeedSyncEvent;
+import com.museotek.box.application.box.DisplayPresence;
 import com.museotek.box.application.display.DisplaySessionsRevokedEvent;
 import com.museotek.box.application.player.BoxPresenceUseCase;
 import com.museotek.box.application.player.DisplayMediaLinks;
@@ -31,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * runs.
  */
 @Component
-class Connections {
+class Connections implements DisplayPresence {
 
     private static final Logger log = LoggerFactory.getLogger(Connections.class);
 
@@ -48,6 +49,11 @@ class Connections {
     Connections(BoxPresenceUseCase presence, DisplayMediaLinks mediaLinks) {
         this.presence = presence;
         this.mediaLinks = mediaLinks;
+    }
+
+    @Override
+    public boolean isDisplayConnected(Long boxId) {
+        return displays.containsKey(boxId);
     }
 
     void addDisplay(DeviceConnection<PlayerDisplayView> connection) {
