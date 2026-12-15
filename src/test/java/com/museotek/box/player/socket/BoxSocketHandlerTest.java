@@ -17,6 +17,7 @@ import com.museotek.box.domain.box.InvalidBoxKeyException;
 import com.museotek.box.player.PlayerSocketProperties;
 import com.museotek.box.player.PlayerTimer;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
@@ -28,13 +29,18 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -168,6 +174,58 @@ class BoxSocketHandlerTest {
 
         verify(presence, never()).markOffline(any());
         assertThat(second.isOpen()).isTrue();
+    }
+
+    @Test
+    void theOldConnectionClosing_whileTheBoxLogsInAgain_takesTurns_soTheBoxEndsOnline() throws Exception {
+        FakeSession first = box();
+        FakeSession second = new FakeSession();
+        boxes.afterConnectionEstablished(second);
+        CountDownLatch inMarkOffline = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            inMarkOffline.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return null;
+        }).when(presence).markOffline(7L);
+
+        Thread closing = new Thread(() -> boxes.afterConnectionClosed(first, CloseStatus.GOING_AWAY));
+        closing.start();
+        assertThat(inMarkOffline.await(5, TimeUnit.SECONDS)).isTrue();
+        Thread loggingIn = new Thread(() -> boxes.handleTextMessage(second,
+                new TextMessage("{\"type\":\"hello\",\"payload\":{\"key\":\"the-key\"}}")));
+        loggingIn.start();
+
+        // The new login waits for the close to finish: only the first login's markOnline so far.
+        verify(presence, after(300).times(1)).markOnline(7L);
+        release.countDown();
+        closing.join(5_000);
+        loggingIn.join(5_000);
+
+        InOrder order = inOrder(presence);
+        order.verify(presence).markOnline(7L);
+        order.verify(presence).markOffline(7L);
+        order.verify(presence).markOnline(7L);
+    }
+
+    @Test
+    void theSocketClosing_whileItsKeyIsChecked_leavesNothingRegistered() {
+        FakeSession session = new FakeSession();
+        boxes.afterConnectionEstablished(session);
+        doAnswer(invocation -> {
+            boxes.afterConnectionClosed(session, CloseStatus.GOING_AWAY);
+            return BOX;
+        }).when(verifyKey).execute("closing-key");
+
+        boxes.handleTextMessage(session, new TextMessage("{\"type\":\"hello\",\"payload\":{\"key\":\"closing-key\"}}"));
+
+        InOrder order = inOrder(presence);
+        order.verify(presence).markOnline(7L);
+        order.verify(presence).markOffline(7L);
+        FakeSession display = display();
+        JsonNode boxPresence = display.sentMessages().stream()
+                .filter(m -> m.get("type").asText().equals("box.presence")).findFirst().orElseThrow();
+        assertThat(boxPresence.get("payload").get("online").asBoolean()).isFalse();
     }
 
     @Test

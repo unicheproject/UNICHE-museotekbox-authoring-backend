@@ -39,6 +39,9 @@ class Connections {
     private final Map<Long, DeviceConnection<PlayerBoxIdentity>> boxes = new ConcurrentHashMap<>();
     // The latest state of each Box. Kept when the Box drops, so a reloading display still shows the last picture.
     private final Map<Long, JsonNode> states = new ConcurrentHashMap<>();
+    // One lock per Box. A connection opening and an older one closing for the same Box (or its display) take turns,
+    // so the last presence written (the database status, the presence messages) matches who is really connected.
+    private final Map<Long, Object> boxLocks = new ConcurrentHashMap<>();
     private final BoxPresenceUseCase presence;
     private final DisplayMediaLinks mediaLinks;
 
@@ -49,53 +52,68 @@ class Connections {
 
     void addDisplay(DeviceConnection<PlayerDisplayView> connection) {
         Long boxId = connection.device().boxId();
-        DeviceConnection<PlayerDisplayView> previous = displays.put(boxId, connection);
-        if (previous != null && previous != connection) {
-            previous.withLogId(() -> {
-                log.info("Another display opened for box {}, closing this one", boxId);
-                previous.endWith(DeviceMessages.SESSION_REPLACED, "SESSION_REPLACED");
-            });
+        synchronized (lockFor(boxId)) {
+            DeviceConnection<PlayerDisplayView> previous = displays.put(boxId, connection);
+            if (previous != null && previous != connection) {
+                previous.withLogId(() -> {
+                    log.info("Another display opened for box {}, closing this one", boxId);
+                    previous.endWith(DeviceMessages.SESSION_REPLACED, "SESSION_REPLACED");
+                });
+            }
+            connection.send(DeviceMessages.BOX_PRESENCE, DeviceMessages.boxPresence(boxes.containsKey(boxId)));
+            JsonNode state = states.get(boxId);
+            if (state != null) {
+                connection.send(DeviceMessages.STATE, BoxState.forDisplay(state, connection.device().sessionId(), mediaLinks));
+            }
+            sendToBox(boxId, DeviceMessages.DISPLAY_PRESENCE, DeviceMessages.displayPresence(true));
         }
-        connection.send(DeviceMessages.BOX_PRESENCE, DeviceMessages.boxPresence(boxes.containsKey(boxId)));
-        JsonNode state = states.get(boxId);
-        if (state != null) {
-            connection.send(DeviceMessages.STATE, BoxState.forDisplay(state, connection.device().sessionId(), mediaLinks));
-        }
-        sendToBox(boxId, DeviceMessages.DISPLAY_PRESENCE, DeviceMessages.displayPresence(true));
     }
 
-    /** Forgets a display that closed, unless a newer one already took its Box. */
+    /** Forgets a display that closed, unless a newer one already took its Box. Safe to call twice. */
     void removeDisplay(DeviceConnection<PlayerDisplayView> connection) {
         Long boxId = connection.device().boxId();
-        if (displays.remove(boxId, connection)) {
-            sendToBox(boxId, DeviceMessages.DISPLAY_PRESENCE, DeviceMessages.displayPresence(false));
+        synchronized (lockFor(boxId)) {
+            if (displays.remove(boxId, connection)) {
+                sendToBox(boxId, DeviceMessages.DISPLAY_PRESENCE, DeviceMessages.displayPresence(false));
+            }
         }
     }
 
     void addBox(DeviceConnection<PlayerBoxIdentity> connection) {
         Long boxId = connection.device().boxId();
-        DeviceConnection<PlayerBoxIdentity> previous = boxes.put(boxId, connection);
-        if (previous != null && previous != connection) {
-            previous.withLogId(() -> {
-                log.info("Box {} connected again, closing its older connection", boxId);
-                previous.endWith(DeviceMessages.SESSION_REPLACED, "SESSION_REPLACED");
-            });
+        synchronized (lockFor(boxId)) {
+            DeviceConnection<PlayerBoxIdentity> previous = boxes.put(boxId, connection);
+            if (previous != null && previous != connection) {
+                previous.withLogId(() -> {
+                    log.info("Box {} connected again, closing its older connection", boxId);
+                    previous.endWith(DeviceMessages.SESSION_REPLACED, "SESSION_REPLACED");
+                });
+            }
+            presence.markOnline(boxId);
+            // markOnline cleared what the Box plays in the database, so the Box's next state must be written down even
+            // when it's the same as before the reconnect.
+            states.remove(boxId);
+            connection.send(DeviceMessages.DISPLAY_PRESENCE, DeviceMessages.displayPresence(displays.containsKey(boxId)));
+            sendToDisplay(boxId, DeviceMessages.BOX_PRESENCE, DeviceMessages.boxPresence(true));
         }
-        presence.markOnline(boxId);
-        // markOnline cleared what the Box plays in the database, so the Box's next state must be written down even
-        // when it's the same as before the reconnect.
-        states.remove(boxId);
-        connection.send(DeviceMessages.DISPLAY_PRESENCE, DeviceMessages.displayPresence(displays.containsKey(boxId)));
-        sendToDisplay(boxId, DeviceMessages.BOX_PRESENCE, DeviceMessages.boxPresence(true));
     }
 
-    /** Forgets a Box connection that closed, unless a newer one already took over; then the Box is offline. */
+    /**
+     * Forgets a Box connection that closed, unless a newer one already took over; then the Box is offline. Safe to
+     * call twice.
+     */
     void removeBox(DeviceConnection<PlayerBoxIdentity> connection) {
         Long boxId = connection.device().boxId();
-        if (boxes.remove(boxId, connection)) {
-            presence.markOffline(boxId);
-            sendToDisplay(boxId, DeviceMessages.BOX_PRESENCE, DeviceMessages.boxPresence(false));
+        synchronized (lockFor(boxId)) {
+            if (boxes.remove(boxId, connection)) {
+                presence.markOffline(boxId);
+                sendToDisplay(boxId, DeviceMessages.BOX_PRESENCE, DeviceMessages.boxPresence(false));
+            }
         }
+    }
+
+    private Object lockFor(Long boxId) {
+        return boxLocks.computeIfAbsent(boxId, id -> new Object());
     }
 
     /** The Box's new snapshot: kept, passed on to its display, and what it plays written down when that changed. */

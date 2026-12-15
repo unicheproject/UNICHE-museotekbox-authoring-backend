@@ -41,6 +41,7 @@ final class DeviceConnection<T> {
     private volatile T device;
     private volatile ScheduledFuture<?> loginDeadline;
     private volatile Instant lastPong;
+    private volatile boolean closed;
 
     DeviceConnection(String id, WebSocketSession session, ObjectMapper json, Clock clock) {
         this.id = id;
@@ -123,6 +124,16 @@ final class DeviceConnection<T> {
 
     boolean isOpen() {
         return session.isOpen();
+    }
+
+    /** Called first when the socket has closed, before anything is unregistered. */
+    void markClosed() {
+        closed = true;
+    }
+
+    /** True once the socket has closed (see {@link #markClosed}). */
+    boolean isClosed() {
+        return closed;
     }
 
     T device() {

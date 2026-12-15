@@ -115,6 +115,8 @@ abstract class DeviceSocketHandler<T> extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         DeviceConnection<T> connection = connection(session);
+        // Before reading device(): a hello finishing on another thread checks this flag after it registers.
+        connection.markClosed();
         open.remove(connection);
         connection.withLogId(() -> {
             connection.stopLoginDeadline();
@@ -186,6 +188,13 @@ abstract class DeviceSocketHandler<T> extends TextWebSocketHandler {
         connection.loggedIn(device);
         connection.send(DeviceMessages.HELLO_OK, helloOk(device));
         loggedIn(connection);
+        // The socket may have closed while the token was checked. afterConnectionClosed then saw no device and
+        // unregistered nothing, so undo the registration here. If both run closed(), the second does nothing.
+        if (connection.isClosed()) {
+            log.debug("Device connection closed during login, unregistering it");
+            closed(connection);
+            return;
+        }
         log.debug("Device logged in: {}", device);
     }
 
