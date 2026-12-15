@@ -13,7 +13,7 @@ public record OrganisationView(CatalogueOrganisationDto organisation, Details de
 
     /**
      * <ul>
-     *   <li>{@code managers}: name and email; the name is Catalogue's, else the one from the manager's last Museotek
+     *   <li>{@code managers}: Catalogue's user id, name and email; the name is Catalogue's, else the one from the manager's last Museotek
      *       Box login.</li>
      *   <li>{@code experiences}: its Museotek Box projects (other tools' are left out).</li>
      *   <li>{@code boxes}: its Boxes.</li>
@@ -23,6 +23,6 @@ public record OrganisationView(CatalogueOrganisationDto organisation, Details de
     public record Details(List<Manager> managers, int experiences, long boxes, long pieces) {
     }
 
-    public record Manager(String name, String email) {
+    public record Manager(String userId, String name, String email) {
     }
 }

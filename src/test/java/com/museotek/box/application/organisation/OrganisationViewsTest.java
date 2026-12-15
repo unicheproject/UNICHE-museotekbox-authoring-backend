@@ -59,8 +59,8 @@ class OrganisationViewsTest {
 
         assertThat(result).containsExactly(
                 new OrganisationView(managed, new OrganisationView.Details(List.of(
-                        new OrganisationView.Manager("Maria", "maria@museum.gr"),
-                        new OrganisationView.Manager("Nikos", "Nikos@Museum.gr")), 2, 3, 40)),
+                        new OrganisationView.Manager("u-1", "Maria", "maria@museum.gr"),
+                        new OrganisationView.Manager("u-2", "Nikos", "Nikos@Museum.gr")), 2, 3, 40)),
                 new OrganisationView(other, null));
         verify(catalogueClient, never()).listOrgManagers(otherId);
     }
@@ -86,7 +86,7 @@ class OrganisationViewsTest {
     }
 
     private static CatalogueOrganisationDto org(UUID id, String name) {
-        return new CatalogueOrganisationDto(id.toString(), name, name.toLowerCase(), "ACTIVE", CREATED);
+        return new CatalogueOrganisationDto(id.toString(), name, name.toLowerCase(), "ACTIVE", false, CREATED);
     }
 
     private static CatalogueMeAuthorizationDto me(boolean admin, List<String> managed) {

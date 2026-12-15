@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatus;
@@ -14,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
@@ -185,6 +189,63 @@ public class CatalogueClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer())
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<CatalogueOrganisationDto>>() {}));
+    }
+
+    /** Makes an existing platform user (by email) a manager; 404 if no user has that email. Manager or admin. */
+    public CatalogueManagerDto addOrgManager(UUID orgId, String email) {
+        return call(() -> restClient.post()
+                .uri("/api/v1/organisations/{orgId}/managers", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .body(Map.of("email", email))
+                .retrieve()
+                .body(CatalogueManagerDto.class));
+    }
+
+    /** Manager or admin, per Catalogue. */
+    public void removeOrgManager(UUID orgId, UUID userId) {
+        call(() -> restClient.delete()
+                .uri("/api/v1/organisations/{orgId}/managers/{userId}", orgId, userId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .toBodilessEntity());
+    }
+
+    /** The logo's bytes and content type; 404 if it has none. Anyone who can reach the organisation. */
+    public CatalogueImage getOrganisationImage(UUID orgId) {
+        ResponseEntity<byte[]> response = call(() -> restClient.get()
+                .uri("/api/v1/organisations/{orgId}/image", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .accept(MediaType.ALL)
+                .retrieve()
+                .toEntity(byte[].class));
+        MediaType type = response.getHeaders().getContentType();
+        return new CatalogueImage(response.getBody(), type == null ? null : type.toString());
+    }
+
+    /** Sets or replaces the logo, sent as the multipart field {@code file}. Manager or admin, per Catalogue. */
+    public CatalogueOrganisationDto setOrganisationImage(UUID orgId, byte[] bytes, String filename, String contentType) {
+        // Built by hand: MultipartBodyBuilder needs the reactive libraries, which this app doesn't have.
+        HttpHeaders partHeaders = new HttpHeaders();
+        partHeaders.setContentType(MediaType.parseMediaType(contentType));
+        partHeaders.setContentDispositionFormData("file", filename == null || filename.isBlank() ? "logo" : filename);
+        MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+        parts.add("file", new HttpEntity<>(new ByteArrayResource(bytes), partHeaders));
+        return call(() -> restClient.post()
+                .uri("/api/v1/organisations/{orgId}/image", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(parts)
+                .retrieve()
+                .body(CatalogueOrganisationDto.class));
+    }
+
+    /** Manager or admin, per Catalogue. */
+    public void removeOrganisationImage(UUID orgId) {
+        call(() -> restClient.delete()
+                .uri("/api/v1/organisations/{orgId}/image", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .toBodilessEntity());
     }
 
     public CatalogueOrganisationDto getOrganisation(UUID orgId) {

@@ -21,8 +21,8 @@ class ListOrganisationsQueryTest {
     @Test
     void execute_returnsWhatCatalogueClientReturns() {
         List<CatalogueOrganisationDto> organisations = List.of(
-                new CatalogueOrganisationDto(UUID.randomUUID().toString(), "Benaki Museum", "benaki", "ACTIVE", null),
-                new CatalogueOrganisationDto(UUID.randomUUID().toString(), "Museum of Antiquities", "moa", "ACTIVE", null));
+                new CatalogueOrganisationDto(UUID.randomUUID().toString(), "Benaki Museum", "benaki", "ACTIVE", false, null),
+                new CatalogueOrganisationDto(UUID.randomUUID().toString(), "Museum of Antiquities", "moa", "ACTIVE", false, null));
         when(catalogueClient.listOrganisations()).thenReturn(organisations);
 
         assertThat(query.execute()).isSameAs(organisations);

@@ -59,7 +59,7 @@ class DisplaySessionUseCasesTest {
     void create_storesOnlyTheHashOfTheToken_tiedToTheBox_expiringAfterTheLifetime() {
         boxInOrg();
         when(orgAccessGuard.requireManager(orgId))
-                .thenReturn(new CatalogueOrganisationDto(orgId.toString(), "Museum of Art", "moa", "ACTIVE", null));
+                .thenReturn(new CatalogueOrganisationDto(orgId.toString(), "Museum of Art", "moa", "ACTIVE", false, null));
         when(sessionRepository.save(any(DisplaySession.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CreatedDisplaySession created = create.execute(orgId, boxId);

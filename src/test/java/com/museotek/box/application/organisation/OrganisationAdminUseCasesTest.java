@@ -31,7 +31,7 @@ class OrganisationAdminUseCasesTest {
 
     private final UUID orgId = UUID.randomUUID();
     private final CatalogueOrganisationDto benaki =
-            new CatalogueOrganisationDto(orgId.toString(), "Benaki", "benaki", "ACTIVE", null);
+            new CatalogueOrganisationDto(orgId.toString(), "Benaki", "benaki", "ACTIVE", false, null);
 
     @Test
     void createAndRename_trimAndGoToCatalogue() {

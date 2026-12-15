@@ -140,6 +140,56 @@ class CatalogueClientTest {
     }
 
     @Test
+    void managersAndImage_useCataloguesPaths_andTheImageGoesAsMultipartFile() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        java.util.List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+        server.createContext("/api/v1/organisations/" + id, exchange -> {
+            String method = exchange.getRequestMethod();
+            String path = exchange.getRequestURI().getPath();
+            String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+            String body = new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+            seen.add(method + " " + path + " " + (contentType == null ? "" : contentType.split(";")[0]) + " " + body);
+            if ("DELETE".equals(method)) {
+                exchange.sendResponseHeaders(204, -1);
+                exchange.close();
+            } else if (path.endsWith("/managers")) {
+                respondJson(exchange, 200, Map.of("userId", userId.toString(), "email", "maria@museum.gr",
+                        "displayName", "Maria", "grantedAt", "2026-01-01T10:00:00Z"));
+            } else if ("GET".equals(method)) {
+                byte[] png = {(byte) 0x89, 'P', 'N', 'G'};
+                exchange.getResponseHeaders().add("Content-Type", "image/png");
+                exchange.sendResponseHeaders(200, png.length);
+                exchange.getResponseBody().write(png);
+                exchange.close();
+            } else {
+                respondJson(exchange, 200, organisationBody(id, "Benaki"));
+            }
+        });
+        server.start();
+        authenticateAs("manager");
+        CatalogueClient client = client();
+
+        CatalogueManagerDto added = client.addOrgManager(id, "maria@museum.gr");
+        client.removeOrgManager(id, userId);
+        CatalogueImage image = client.getOrganisationImage(id);
+        client.setOrganisationImage(id, "LOGO-BYTES".getBytes(), "logo.png", "image/png");
+        client.removeOrganisationImage(id);
+
+        assertThat(added.userId()).isEqualTo(userId.toString());
+        assertThat(image.contentType()).isEqualTo("image/png");
+        assertThat(image.bytes()).containsExactly((byte) 0x89, 'P', 'N', 'G');
+        String base = "/api/v1/organisations/" + id;
+        assertThat(seen.get(0)).isEqualTo("POST " + base + "/managers application/json {\"email\":\"maria@museum.gr\"}");
+        assertThat(seen.get(1)).startsWith("DELETE " + base + "/managers/" + userId + " ");
+        assertThat(seen.get(2)).startsWith("GET " + base + "/image ");
+        assertThat(seen.get(3)).startsWith("POST " + base + "/image multipart/form-data ")
+                .contains("name=\"file\"").contains("filename=\"logo.png\"").contains("image/png")
+                .contains("LOGO-BYTES");
+        assertThat(seen.get(4)).startsWith("DELETE " + base + "/image ");
+    }
+
+    @Test
     void getProject_404_mapsToCatalogueNotFoundException() throws Exception {
         UUID id = UUID.randomUUID();
         server.createContext("/api/v1/projects/" + id, exchange -> respondJson(exchange, 404, Map.of("error", "not found")));

@@ -93,7 +93,7 @@ public class OrganisationViews {
                 if ((name == null || name.isBlank()) && manager.email() != null) {
                     name = loginNames.get(OrgMembersCollector.key(manager.email()));
                 }
-                managers.add(new OrganisationView.Manager(name, manager.email()));
+                managers.add(new OrganisationView.Manager(manager.userId(), name, manager.email()));
             }
             int experiences = (int) projectsPerOrg.get(i).stream()
                     .filter(project -> ToolProjects.isOurs(project, toolSlug))
