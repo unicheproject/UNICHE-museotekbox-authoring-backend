@@ -99,6 +99,46 @@ class CatalogueClientTest {
         assertThat(result.updatedAt()).isEqualTo(Instant.parse("2026-01-02T11:30:00Z"));
     }
 
+    private Map<String, Object> organisationBody(UUID id, String name) {
+        return Map.of("id", id.toString(), "name", name, "slug", "benaki", "status", "ACTIVE",
+                "hasImage", false, "createdAt", "2026-01-01T10:00:00Z", "updatedAt", "2026-01-02T11:30:00Z");
+    }
+
+    @Test
+    void organisationWrites_useCataloguesMethodsAndPaths_andReadTheOrganisationBack() throws Exception {
+        UUID id = UUID.randomUUID();
+        java.util.List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+        server.createContext("/api/v1/organisations", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes());
+            seen.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath() + " " + body);
+            if ("DELETE".equals(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(204, -1);
+                exchange.close();
+            } else if (exchange.getRequestURI().getPath().endsWith("/deleted")) {
+                respondJson(exchange, 200, java.util.List.of(organisationBody(id, "Benaki")));
+            } else {
+                respondJson(exchange, 200, organisationBody(id, "Benaki"));
+            }
+        });
+        server.start();
+        authenticateAs("admin");
+        CatalogueClient client = client();
+
+        CatalogueOrganisationDto created = client.createOrganisation("Benaki", "benaki");
+        client.renameOrganisation(id, "Benaki");
+        client.deleteOrganisation(id);
+        client.restoreOrganisation(id);
+        assertThat(client.listDeletedOrganisations()).hasSize(1);
+
+        assertThat(created.createdAt()).isEqualTo(Instant.parse("2026-01-01T10:00:00Z"));
+        assertThat(seen.get(0)).startsWith("POST /api/v1/organisations ")
+                .contains("\"name\":\"Benaki\"").contains("\"slug\":\"benaki\"");
+        assertThat(seen.get(1)).isEqualTo("PUT /api/v1/organisations/" + id + " {\"name\":\"Benaki\"}");
+        assertThat(seen.get(2)).isEqualTo("DELETE /api/v1/organisations/" + id + " ");
+        assertThat(seen.get(3)).isEqualTo("POST /api/v1/organisations/" + id + "/restore ");
+        assertThat(seen.get(4)).isEqualTo("GET /api/v1/organisations/deleted ");
+    }
+
     @Test
     void getProject_404_mapsToCatalogueNotFoundException() throws Exception {
         UUID id = UUID.randomUUID();

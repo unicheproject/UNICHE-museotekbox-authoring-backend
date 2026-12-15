@@ -8,6 +8,7 @@ import com.museotek.box.domain.box.DuplicateSerialNumberException;
 import com.museotek.box.domain.box.ExperienceNotReadyException;
 import com.museotek.box.domain.box.ProjectNotInBoxOrgException;
 import com.museotek.box.domain.box.StartCardInUseException;
+import com.museotek.box.domain.organisation.OrganisationHasBoxesException;
 import com.museotek.box.domain.cardset.CardSetNameTakenException;
 import com.museotek.box.domain.cardset.CardSetNotFoundException;
 import com.museotek.box.domain.cardset.InvalidCardSetException;
@@ -107,6 +108,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
     public ErrorEnvelope handleExperienceNotReady(ExperienceNotReadyException e) {
         return new ErrorEnvelope("EXPERIENCE_NOT_READY", e.getMessage(), e.getGaps(), requestId());
+    }
+
+    @ExceptionHandler(OrganisationHasBoxesException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorEnvelope handleOrganisationHasBoxes(OrganisationHasBoxesException e) {
+        return new ErrorEnvelope("ORGANISATION_HAS_BOXES", e.getMessage(), List.of(), requestId());
     }
 
     @ExceptionHandler(StartCardInUseException.class)

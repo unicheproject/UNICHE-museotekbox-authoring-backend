@@ -140,6 +140,53 @@ public class CatalogueClient {
                 .body(new ParameterizedTypeReference<List<CatalogueOrganisationDto>>() {}));
     }
 
+    /** Platform admin only, per Catalogue. The creator does not become a manager. */
+    public CatalogueOrganisationDto createOrganisation(String name, String slug) {
+        return call(() -> restClient.post()
+                .uri("/api/v1/organisations")
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .body(Map.of("name", name, "slug", slug))
+                .retrieve()
+                .body(CatalogueOrganisationDto.class));
+    }
+
+    /** Only the name can change: the slug is fixed. Platform admin only, per Catalogue. */
+    public CatalogueOrganisationDto renameOrganisation(UUID orgId, String name) {
+        return call(() -> restClient.put()
+                .uri("/api/v1/organisations/{orgId}", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .body(Map.of("name", name))
+                .retrieve()
+                .body(CatalogueOrganisationDto.class));
+    }
+
+    /** A soft delete, refused (409) while the organisation has live projects. Platform admin only, per Catalogue. */
+    public void deleteOrganisation(UUID orgId) {
+        call(() -> restClient.delete()
+                .uri("/api/v1/organisations/{orgId}", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .toBodilessEntity());
+    }
+
+    /** Refused (409) if it isn't deleted, or a live organisation took its slug. Platform admin only, per Catalogue. */
+    public CatalogueOrganisationDto restoreOrganisation(UUID orgId) {
+        return call(() -> restClient.post()
+                .uri("/api/v1/organisations/{orgId}/restore", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .body(CatalogueOrganisationDto.class));
+    }
+
+    /** Platform admin only, per Catalogue. Sorted by name. */
+    public List<CatalogueOrganisationDto> listDeletedOrganisations() {
+        return call(() -> restClient.get()
+                .uri("/api/v1/organisations/deleted")
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<CatalogueOrganisationDto>>() {}));
+    }
+
     public CatalogueOrganisationDto getOrganisation(UUID orgId) {
         return call(() -> restClient.get()
                 .uri("/api/v1/organisations/{orgId}", orgId)
