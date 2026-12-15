@@ -105,6 +105,8 @@ public class PublishExperienceUseCase {
                 .filter(Scene::isStart)
                 .findFirst().orElseThrow()
                 .getStartCard();
+        // The project row is locked above; now its Boxes, so an assign to one of them waits for this publish.
+        List<Long> boxIds = boxRepository.lockIdsByAssignedProject(projectId);
         boxStartCards.requireFreeOnAssignedBoxes(projectId, startCard);
 
         int version = latest.map(copy -> copy.getVersion() + 1).orElse(1);
@@ -113,7 +115,6 @@ public class PublishExperienceUseCase {
                 contentMapper.mediaIds(content),
                 Instant.now(clock), CurrentPrincipal.subject().orElse(null));
         publishedExperienceRepository.save(copy);
-        List<Long> boxIds = boxRepository.findIdsByAssignedProject(projectId);
         if (!boxIds.isEmpty()) {
             events.publishEvent(new BoxesNeedSyncEvent(boxIds));
         }

@@ -107,7 +107,7 @@ class PublishExperienceUseCaseTest {
     @Test
     void aNewVersion_tellsTheBoxesThatHaveItToSync() {
         stubReadyDraft();
-        when(boxRepository.findIdsByAssignedProject(projectId)).thenReturn(List.of(4L, 9L));
+        when(boxRepository.lockIdsByAssignedProject(projectId)).thenReturn(List.of(4L, 9L));
 
         useCase.execute(projectId);
 
@@ -117,7 +117,7 @@ class PublishExperienceUseCaseTest {
     @Test
     void aNewVersion_onNoBox_tellsNobody() {
         stubReadyDraft();
-        when(boxRepository.findIdsByAssignedProject(projectId)).thenReturn(List.of());
+        when(boxRepository.lockIdsByAssignedProject(projectId)).thenReturn(List.of());
 
         useCase.execute(projectId);
 

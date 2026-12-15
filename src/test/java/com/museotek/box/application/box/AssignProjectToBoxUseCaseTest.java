@@ -19,6 +19,7 @@ import com.museotek.box.infrastructure.repository.BoxRepository;
 import com.museotek.box.infrastructure.repository.ProjectRepository;
 import com.museotek.box.infrastructure.repository.PublishedExperienceRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -67,6 +69,25 @@ class AssignProjectToBoxUseCaseTest {
         assertThat(box.getAssignedProjects()).containsExactly(project);
         verify(boxStartCards).requireFreeOnBox(1L, projectId, RED);
         verify(events).publishEvent(new BoxesNeedSyncEvent(List.of(1L)));
+    }
+
+    @Test
+    void locksTheProjectThenTheBox_beforeTheStartCardCheck() {
+        Box box = new Box();
+        Project project = projectWithId(projectId);
+        when(boxRepository.findByIdAndOrgId(1L, orgId)).thenReturn(Optional.of(box));
+        when(projectAccessGuard.requireAccess(projectId)).thenReturn(catalogueProject(orgId));
+        when(projectRepository.getReferenceById(projectId)).thenReturn(project);
+        when(publishedExperienceRepository.findTopByProjectIdOrderByVersionDesc(projectId))
+                .thenReturn(Optional.of(copyStartingWith(project, RED)));
+
+        useCase.execute(orgId, 1L, projectId);
+
+        InOrder order = inOrder(projectAccessGuard, projectRepository, boxRepository, boxStartCards);
+        order.verify(projectAccessGuard).requireAccess(projectId);
+        order.verify(projectRepository).findByIdForUpdate(projectId);
+        order.verify(boxRepository).lockById(1L);
+        order.verify(boxStartCards).requireFreeOnBox(1L, projectId, RED);
     }
 
     @Test

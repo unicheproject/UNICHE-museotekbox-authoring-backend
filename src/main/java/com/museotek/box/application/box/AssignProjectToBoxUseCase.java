@@ -67,6 +67,12 @@ public class AssignProjectToBoxUseCase {
             throw new ProjectNotInBoxOrgException("Project " + projectId + " does not belong to org " + orgId);
         }
 
+        // Locked after the Catalogue call, so no lock is held during it: the project row first, then the Box (same
+        // order as publish). Two assigns to this Box, or a publish of an experience on it, can't both pass the
+        // start-card check below and then clash.
+        projectRepository.findByIdForUpdate(projectId); // the row exists: requireAccess upserted it
+        boxRepository.lockById(boxId);
+
         if (boxRepository.findAssignedProjectIds(boxId).contains(projectId)) {
             return;
         }

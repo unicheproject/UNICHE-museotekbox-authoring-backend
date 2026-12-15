@@ -32,6 +32,18 @@ public interface BoxRepository extends JpaRepository<Box, Long> {
     @Query("select b.id from Box b join b.assignedProjects p where p.id = :projectId")
     List<Long> findIdsByAssignedProject(@Param("projectId") UUID projectId);
 
+    // Row lock until the transaction ends, so the start-card check and the change it guards (an assign, a publish)
+    // run one at a time per Box. Lock order is always the project row first, then its Boxes by id: no deadlocks.
+    @Query(value = "SELECT id FROM boxes WHERE id = :boxId FOR UPDATE", nativeQuery = true)
+    Optional<Long> lockById(@Param("boxId") Long boxId);
+
+    // Same lock for every Box the experience is on, in id order. Returns their ids.
+    @Query(value = """
+            SELECT b.id FROM boxes b JOIN box_projects bp ON bp.box_id = b.id
+            WHERE bp.project_id = :projectId ORDER BY b.id FOR UPDATE OF b
+            """, nativeQuery = true)
+    List<Long> lockIdsByAssignedProject(@Param("projectId") UUID projectId);
+
     // From the Box's socket: connected or not. What it plays is cleared; its state messages set it again.
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""

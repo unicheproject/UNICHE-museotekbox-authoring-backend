@@ -94,6 +94,21 @@ class BoxRepositoryTest {
                 .containsExactlyInAnyOrder(hallA.getId(), hallB.getId());
     }
 
+    @Test
+    void lockQueries_returnTheBoxIds_lowestIdFirst() {
+        Project project = project();
+        Box first = box();
+        Box second = box();
+        box();
+        second.getAssignedProjects().add(project);
+        first.getAssignedProjects().add(project);
+        em.flush();
+
+        assertThat(boxRepository.lockIdsByAssignedProject(project.getId())).containsExactly(first.getId(), second.getId());
+        assertThat(boxRepository.lockById(first.getId())).contains(first.getId());
+        assertThat(boxRepository.lockById(-1L)).isEmpty();
+    }
+
     private Project project() {
         Project project = new Project();
         project.setId(UUID.randomUUID());

@@ -19,7 +19,7 @@ public interface PublishedExperienceRepository extends JpaRepository<PublishedEx
             select pe from Box b join b.assignedProjects p, PublishedExperience pe
             where b.id = :boxId and p.deletedAt is null and pe.project = p
               and pe.version = (select max(v.version) from PublishedExperience v where v.project = p)
-            order by pe.name
+            order by p.name
             """)
     List<PublishedExperience> findLatestCopiesOnBox(@Param("boxId") Long boxId);
 

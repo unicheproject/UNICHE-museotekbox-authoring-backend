@@ -52,7 +52,7 @@ public class PublishedExperience {
     @Column(name = "doc_version", nullable = false)
     private int docVersion;
 
-    // Catalogue's project name at publish time, so a Box never needs Catalogue.
+    // Catalogue's project name at publish time, so a Box never needs Catalogue. Devices show currentName().
     @Column(name = "name", nullable = false, length = 255)
     private String name;
 
@@ -97,5 +97,17 @@ public class PublishedExperience {
         this.mediaIds = List.copyOf(mediaIds);
         this.publishedAt = publishedAt;
         this.publishedBy = publishedBy;
+    }
+
+    /**
+     * The name devices show: the experience's name now (the local project row, kept up to date by every rename), so a
+     * rename shows without a new publish. The name at publish time if the project row has none.
+     */
+    public String currentName() {
+        String now = project.getName();
+        if (now == null || now.isBlank()) {
+            return name;
+        }
+        return now;
     }
 }

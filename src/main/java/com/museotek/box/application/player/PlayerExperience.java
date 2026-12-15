@@ -13,7 +13,7 @@ public record PlayerExperience(UUID projectId, String name, int version, Experie
     }
 
     static PlayerExperience of(PublishedExperience copy) {
-        return new PlayerExperience(copy.getProject().getId(), copy.getName(), copy.getVersion(), copy.getOutput(),
+        return new PlayerExperience(copy.getProject().getId(), copy.currentName(), copy.getVersion(), copy.getOutput(),
                 new StartCard(copy.getStartCard().getKind().name(), copy.getStartCard().getType()));
     }
 }

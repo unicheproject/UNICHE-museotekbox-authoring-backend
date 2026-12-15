@@ -48,7 +48,7 @@ public class GetDisplayIdleQuery {
         Box box = boxRepository.findById(display.boxId())
                 .orElseThrow(() -> new BoxNotFoundException("No box " + display.boxId()));
         List<IdleExperience> experiences = publishedExperienceRepository.findLatestCopiesOnBox(box.getId()).stream()
-                .map(copy -> new IdleExperience(copy.getProject().getId(), copy.getName(), copy.getOutput(),
+                .map(copy -> new IdleExperience(copy.getProject().getId(), copy.currentName(), copy.getOutput(),
                         new StartCard(copy.getStartCard().getKind().name(), copy.getStartCard().getType())))
                 .toList();
         return new DisplayIdleView(display.orgName(), box.getId(), box.getName(), box.getStatus(), experiences);
