@@ -34,6 +34,8 @@ class PublishedExperienceRepositoryTest {
     private PublishedExperienceRepository publishedExperienceRepository;
     @Autowired
     private ProjectRepository projectRepository;
+    @Autowired
+    private BoxRepository boxRepository;
 
     @Test
     void latestCopy_isTheHighestVersion_withItsListsReadBack() {
@@ -106,6 +108,34 @@ class PublishedExperienceRepositoryTest {
         assertThat(copies).extracting(PublishedExperience::getName).containsExactly("Hunt", "Quiz");
         assertThat(copies).extracting(PublishedExperience::getVersion).containsExactly(1, 2);
         assertThat(copies.get(0).getProject().getId()).isEqualTo(hunt.getId());
+    }
+
+    @Test
+    void projectListQueries_sayWhichWerePublished_andWhichBoxesEachIsOn_byBoxName() {
+        Project quiz = project("Quiz");
+        Project hunt = project("Hunt");
+        Project draftOnly = project("Draft only");
+        Project notAsked = project("Not asked");
+        em.persist(copy(quiz, 1, List.of()));
+        em.persist(copy(quiz, 2, List.of()));
+        em.persist(copy(notAsked, 1, List.of()));
+        Box hallB = box("Hall B", quiz);
+        Box hallA = box("Hall A", quiz, draftOnly);
+        box("Hall C", notAsked);
+        em.flush();
+        em.clear();
+        List<UUID> asked = List.of(quiz.getId(), hunt.getId(), draftOnly.getId());
+
+        assertThat(publishedExperienceRepository.findPublishedProjectIds(asked)).containsExactly(quiz.getId());
+        assertThat(boxRepository.findAssignedBoxes(asked))
+                .extracting(BoxRepository.AssignedBox::getProjectId, BoxRepository.AssignedBox::getBoxId,
+                        BoxRepository.AssignedBox::getBoxName)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(quiz.getId(), hallA.getId(), "Hall A"),
+                        org.assertj.core.groups.Tuple.tuple(draftOnly.getId(), hallA.getId(), "Hall A"),
+                        org.assertj.core.groups.Tuple.tuple(quiz.getId(), hallB.getId(), "Hall B"));
+        assertThat(boxRepository.findAssignedBoxes(List.of(quiz.getId())))
+                .extracting(BoxRepository.AssignedBox::getBoxName).containsExactly("Hall A", "Hall B");
     }
 
     @Test

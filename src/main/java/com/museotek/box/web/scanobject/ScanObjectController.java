@@ -66,17 +66,17 @@ public class ScanObjectController {
     public record TypeRule(boolean required, List<String> values, String description) {
     }
 
-    public record KindResponse(String kind, TypeRule type) {
+    public record KindResponse(String kind, String label, TypeRule type) {
     }
 
     // The same for every organisation; orgId is only there because of the controller's path.
     @Operation(summary = "List the scan object kinds",
-            description = "Each kind with its type rule: required, values (the closed list of allowed types, for "
+            description = "Each kind with its label (\"Coloured card\") and its type rule: required, values (the closed list of allowed types, for "
                     + "COLOURED_CARD and ACTION_ROLE) and a description. Built from the same rules that check a scan object.")
     @GetMapping("/kinds")
     public List<KindResponse> listKinds(@PathVariable UUID orgId) {
         return ScanObjectRules.kinds().stream()
-                .map(rule -> new KindResponse(rule.kind().name(),
+                .map(rule -> new KindResponse(rule.kind().name(), rule.kind().label(),
                         new TypeRule(rule.typeRequired(), rule.values(), rule.description())))
                 .toList();
     }

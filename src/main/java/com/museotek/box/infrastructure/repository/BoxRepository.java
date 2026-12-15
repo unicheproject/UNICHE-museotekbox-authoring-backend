@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,6 +32,22 @@ public interface BoxRepository extends JpaRepository<Box, Long> {
 
     @Query("select b.id from Box b join b.assignedProjects p where p.id = :projectId")
     List<Long> findIdsByAssignedProject(@Param("projectId") UUID projectId);
+
+    /** One Box an experience is assigned to. */
+    interface AssignedBox {
+        UUID getProjectId();
+
+        Long getBoxId();
+
+        String getBoxName();
+    }
+
+    // Every Box each of these experiences is assigned to, by Box name.
+    @Query("""
+            select p.id as projectId, b.id as boxId, b.name as boxName
+            from Box b join b.assignedProjects p where p.id in :projectIds order by b.name, b.id
+            """)
+    List<AssignedBox> findAssignedBoxes(@Param("projectIds") Collection<UUID> projectIds);
 
     // Row lock until the transaction ends, so the start-card check and the change it guards (an assign, a publish)
     // run one at a time per Box. Lock order is always the project row first, then its Boxes by id: no deadlocks.

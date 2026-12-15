@@ -1,5 +1,6 @@
 package com.museotek.box.application.organisation;
 
+import com.museotek.box.application.project.ToolProjects;
 import com.museotek.box.domain.user.User;
 import com.museotek.box.infrastructure.catalogue.CatalogueCalls;
 import com.museotek.box.infrastructure.catalogue.CatalogueClient;
@@ -74,7 +75,7 @@ public class OrgMembersCollector {
         List<UUID> invitationOrg = new ArrayList<>();
         for (int i = 0; i < orgIds.size(); i++) {
             for (CatalogueProjectDto project : projectsPerOrg.get(i)) {
-                if (isOurs(project)) {
+                if (ToolProjects.isOurs(project, toolSlug)) {
                     UUID projectId = UUID.fromString(project.id());
                     invitationCalls.add(() -> catalogueClient.listInvitationsForProject(projectId));
                     invitationOrg.add(orgIds.get(i));
@@ -123,10 +124,6 @@ public class OrgMembersCollector {
     /** The same email key the members are matched by: trimmed, lower case. */
     public static String key(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private boolean isOurs(CatalogueProjectDto project) {
-        return project.tool() != null && toolSlug.equals(project.tool().slug());
     }
 
     private static boolean isPast(Instant expiresAt, Instant now) {

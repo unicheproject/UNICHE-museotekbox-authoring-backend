@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +14,10 @@ import java.util.UUID;
 public interface PublishedExperienceRepository extends JpaRepository<PublishedExperience, UUID> {
     // The copy Boxes play.
     Optional<PublishedExperience> findTopByProjectIdOrderByVersionDesc(UUID projectId);
+
+    // Which of these experiences were published at least once.
+    @Query("select distinct pe.project.id from PublishedExperience pe where pe.project.id in :projectIds")
+    List<UUID> findPublishedProjectIds(@Param("projectIds") Collection<UUID> projectIds);
 
     // The copy Boxes play, for every live experience on this box. Assigning requires a copy, so each one has one.
     @Query("""

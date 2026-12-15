@@ -14,20 +14,24 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class ListDeletedProjectsForOrgPassthroughQueryTest {
+class ListDeletedProjectsForOrgQueryTest {
 
     private final CatalogueClient catalogueClient = mock(CatalogueClient.class);
-    private final ListDeletedProjectsForOrgPassthroughQuery query = new ListDeletedProjectsForOrgPassthroughQuery(catalogueClient);
+    private final ListDeletedProjectsForOrgQuery query = new ListDeletedProjectsForOrgQuery(catalogueClient, "museotekbox");
 
     @Test
-    void execute_isAPureDelegateWithNoLocalSideEffects() {
+    void execute_listsOnlyMuseotekBoxProjects() {
         UUID orgId = UUID.randomUUID();
-        CatalogueProjectDto dto = new CatalogueProjectDto(
-                UUID.randomUUID().toString(), orgId.toString(), "Wing", "wing", "DELETED",
-                new CatalogueProjectDto.CatalogueToolDto("museotek-box"), Instant.now(), Instant.now());
-        when(catalogueClient.listDeletedProjectsForOrg(orgId)).thenReturn(List.of(dto));
+        CatalogueProjectDto ours = deleted(orgId, "museotekbox");
+        CatalogueProjectDto iguide = deleted(orgId, "iguide");
+        when(catalogueClient.listDeletedProjectsForOrg(orgId)).thenReturn(List.of(ours, iguide));
 
-        assertThat(query.execute(orgId)).containsExactly(dto);
+        assertThat(query.execute(orgId)).containsExactly(ours);
+    }
+
+    private static CatalogueProjectDto deleted(UUID orgId, String tool) {
+        return new CatalogueProjectDto(UUID.randomUUID().toString(), orgId.toString(), "Wing", "wing", "DELETED",
+                new CatalogueProjectDto.CatalogueToolDto(tool), Instant.now(), Instant.now());
     }
 
     @Test

@@ -4,8 +4,8 @@ import com.museotek.box.application.organisation.GetOrganisationQuery;
 import com.museotek.box.application.organisation.ListOrgMembersQuery;
 import com.museotek.box.application.organisation.ListOrganisationsQuery;
 import com.museotek.box.application.project.CreateProjectUseCase;
-import com.museotek.box.application.project.ListDeletedProjectsForOrgPassthroughQuery;
-import com.museotek.box.application.project.ListProjectsForOrgPassthroughQuery;
+import com.museotek.box.application.project.ListDeletedProjectsForOrgQuery;
+import com.museotek.box.application.project.ListProjectsForOrgQuery;
 import com.museotek.box.infrastructure.catalogue.CatalogueCreateProjectRequest;
 import com.museotek.box.infrastructure.catalogue.CatalogueOrganisationDto;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
@@ -31,8 +31,8 @@ public class OrganisationController {
 
     private final ListOrganisationsQuery listOrganisationsQuery;
     private final GetOrganisationQuery getOrganisationQuery;
-    private final ListProjectsForOrgPassthroughQuery listProjectsForOrgQuery;
-    private final ListDeletedProjectsForOrgPassthroughQuery listDeletedProjectsForOrgQuery;
+    private final ListProjectsForOrgQuery listProjectsForOrgQuery;
+    private final ListDeletedProjectsForOrgQuery listDeletedProjectsForOrgQuery;
     private final CreateProjectUseCase createProjectUseCase;
     private final ListOrgMembersQuery listOrgMembersQuery;
     private final String toolSlug;
@@ -40,8 +40,8 @@ public class OrganisationController {
     public OrganisationController(
             ListOrganisationsQuery listOrganisationsQuery,
             GetOrganisationQuery getOrganisationQuery,
-            ListProjectsForOrgPassthroughQuery listProjectsForOrgQuery,
-            ListDeletedProjectsForOrgPassthroughQuery listDeletedProjectsForOrgQuery,
+            ListProjectsForOrgQuery listProjectsForOrgQuery,
+            ListDeletedProjectsForOrgQuery listDeletedProjectsForOrgQuery,
             CreateProjectUseCase createProjectUseCase,
             ListOrgMembersQuery listOrgMembersQuery,
             @Value("${uniche.tool.slug}") String toolSlug
@@ -67,11 +67,11 @@ public class OrganisationController {
         return OrganisationResponse.from(organisation);
     }
 
+    /** Museotek Box projects only, each with whether it was ever published and the Boxes it is assigned to. */
     @GetMapping("/{orgId}/projects")
-    public List<ProjectResponse> listProjects(@PathVariable UUID orgId) {
-        List<CatalogueProjectDto> projects = listProjectsForOrgQuery.execute(orgId);
-        return projects.stream()
-                .map(ProjectResponse::from)
+    public List<OrgProjectResponse> listProjects(@PathVariable UUID orgId) {
+        return listProjectsForOrgQuery.execute(orgId).stream()
+                .map(OrgProjectResponse::from)
                 .toList();
     }
 
