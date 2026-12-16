@@ -1,0 +1,143 @@
+# Admin pages: users, organisations, managers, logo
+
+As of 2026-12-16. All paths start with `/api/v1` and need the bearer token. Errors use the usual body
+(`code`, `message`, `details`, `requestId`), see `error-codes.md`.
+
+Who may call what:
+
+- **platform admins**: every call here.
+- **managers**: the calls marked "managers", for the organisations they manage.
+- **members**: anyone who can see the organisation (a manager, or a curator on one of its projects).
+
+## Users
+
+### `GET /users`
+
+Platform admins only. Every person who has used Museotek Box or belongs to an organisation, one entry per email.
+
+- `status`: `ACTIVE` (has signed in, or has accepted a place in an organisation) or `INVITED` (only pending
+  invitations so far).
+- `lastSignInAt`: when the person last used Museotek Box. `null` if never.
+- `name`: `null` for people who have never signed in.
+- `platformAdmin`: always `null`. The backend has no way to know it yet; don't show it.
+- `organisations[].role`: `MANAGER` or `CURATOR`. `organisations[].status`: `ACTIVE` or `INVITED`.
+- There is no user id in this list.
+
+## Organisations
+
+### `GET /organisations` and `GET /organisations/{id}`
+
+Members. The list holds the organisations the caller can see (all of them for a platform admin).
+
+- `managers`, `experiences`, `boxes` and `pieces` are filled in only for an organisation the caller manages
+  (every organisation for a platform admin). For the others they are `null`: show nothing, not 0.
+- `experiences`: Museotek Box projects. `pieces`: cards and objects, drafts not counted.
+- `hasImage`: the organisation has a logo, see [Logo](#logo).
+
+### `POST /organisations`
+
+Platform admins only. Body:
+
+```json
+{ "name": "Benaki Museum", "slug": "benaki-museum" }
+```
+
+- `slug`: required. Lowercase latin letters, digits and dashes, 2–63 characters, starting with a letter or digit.
+  It must not be used by another organisation, and it can't be changed later.
+- Fill the slug in from the name as the admin types, and let them edit it. A Greek name needs turning into latin
+  letters first ("Μουσείο Μπενάκη" → `mouseio-mpenaki`), or the slug comes out empty.
+- The admin who creates it is **not** made a manager. Add managers afterwards.
+- `201` with the organisation. `409 CONFLICT` if the slug is taken.
+- Check the slug rule (and a name of at most 200 characters) before sending. For now a slug that breaks the rule
+  comes back as `502 UPSTREAM_INVALID_RESPONSE`, not as a validation error.
+
+### `PATCH /organisations/{id}`
+
+Platform admins only. Body `{ "name": "New name" }`, at most 200 characters. Only the name can change. `200` with the
+organisation.
+
+### `DELETE /organisations/{id}`
+
+Platform admins only. The organisation can be restored afterwards. `204`.
+
+- `409 ORGANISATION_HAS_BOXES`: it still has Boxes. Delete them first.
+- `409 CONFLICT`: it still has projects that are not deleted.
+
+### `GET /organisations/deleted` and `POST /organisations/{id}/restore`
+
+Platform admins only. The deleted organisations, and bringing one back (`200` with the organisation).
+Restoring gives `409 CONFLICT` if another organisation took its slug in the meantime.
+
+### `GET /organisations/{id}/members`
+
+Managers. Everyone in the organisation's Museotek Box work, one entry per email.
+
+- `role`: `MANAGER` or `CURATOR`. A person who is both is listed once, as `MANAGER`.
+- `status`: `ACTIVE`, or `INVITED` for an invitation not accepted yet. For an invited person `userId`,
+  `displayName` and `lastSeenAt` are `null`.
+- Only Museotek Box projects count: a curator of another tool's projects is not listed.
+
+### `GET /organisations/{id}/projects`
+
+Members. Only Museotek Box projects. Each project has, besides the usual fields:
+
+- `published`: it has been published at least once.
+- `boxes`: `[{ "id": 3, "name": "Hall A" }]`, the Boxes it is assigned to. Empty if none.
+
+`GET /organisations/{id}/projects/deleted` is also limited to Museotek Box projects.
+
+## Managers
+
+### `POST /organisations/{id}/managers`
+
+Managers. Body `{ "email": "maria@example.org" }`. Makes that person a manager.
+
+- The person must have signed in to the platform at least once. Otherwise `404 NOT_FOUND`.
+- Works for a curator too: they become a manager and keep their curator places.
+- `409 CONFLICT`: they already manage this organisation.
+- `201` with the new manager.
+
+### `DELETE /organisations/{id}/managers/{userId}`
+
+Managers. `userId` from the organisation's `managers` list. `204`.
+
+- `409 CONFLICT`: they are the last manager. An organisation must keep at least one.
+- If the person was also a curator, they stay a curator.
+
+## Logo
+
+An organisation has at most one logo. It has no id of its own: you reach it through the organisation's id.
+
+### `GET /organisations/{id}/image`
+
+Members. The image itself (`image/png`, `image/jpeg` or `image/webp`).
+
+- It needs the bearer token, so `<img src="/api/v1/…/image">` won't work. Fetch it, then show it with
+  `URL.createObjectURL(blob)` (and revoke the URL when the image goes away).
+- Call it only when `hasImage` is `true`. Otherwise it answers `404 NOT_FOUND`.
+
+### `POST /organisations/{id}/image`
+
+Managers. Multipart, the file in a field named `file`. PNG, JPEG or WebP, at most 2 MB. Replaces the current logo.
+`200` with the organisation (`hasImage: true`).
+
+- `400 INVALID_UPLOAD`: no file, an empty file, or another file type.
+- `413 MEDIA_TOO_LARGE`: over 2 MB.
+
+### `DELETE /organisations/{id}/image`
+
+Managers. Removes the logo. `204`.
+
+## Boxes
+
+Every Box response (list, get, create, change) now also has:
+
+- `hasDisplay`: a display is paired with the Box.
+- `displayConnected`: a display is connected right now.
+- `currentProject`: `{ "id": "…", "name": "…" }`, the experience the Box is playing, with its current name.
+  `null` if none. `currentProjectId` is still there, with the same id.
+
+## Not available yet
+
+- Creating user accounts, and deactivating a user. Accounts are made in the platform's login service, which the
+  backend can't change yet.

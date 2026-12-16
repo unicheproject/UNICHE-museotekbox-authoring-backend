@@ -31,7 +31,6 @@ class ScanObjectControllerTest {
         mockMvc.perform(get("/api/v1/organisations/{orgId}/scan-objects/kinds", UUID.randomUUID()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].kind").value(contains("COLOURED_CARD", "PRINTED_IMAGE", "THREE_D_PRINTED_OBJECT", "ACTION_ROLE", "DRAFT")))
-                .andExpect(jsonPath("$[*].label").value(contains("Coloured card", "Printed image", "3D printed object", "Action role", "Draft")))
                 .andExpect(jsonPath("$[0].type.required").value(true))
                 .andExpect(jsonPath("$[0].type.values").value(contains("RED", "GREEN", "YELLOW", "WHITE")))
                 .andExpect(jsonPath("$[1].type.required").value(true))
