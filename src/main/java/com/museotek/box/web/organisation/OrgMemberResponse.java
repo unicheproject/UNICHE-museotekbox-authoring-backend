@@ -11,11 +11,12 @@ public record OrgMemberResponse(
         String role,
         String status,
         Instant since,
-        Instant lastSeenAt
+        Instant lastSeenAt,
+        String invitationId
 ) {
 
     public static OrgMemberResponse from(OrgMemberView view) {
         return new OrgMemberResponse(view.userId(), view.email(), view.displayName(), view.role(), view.status(), view.since(),
-                view.lastSeenAt());
+                view.lastSeenAt(), view.invitationId());
     }
 }

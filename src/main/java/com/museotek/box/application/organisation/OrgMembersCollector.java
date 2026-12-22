@@ -100,7 +100,7 @@ public class OrgMembersCollector {
             for (CatalogueOrgMemberDto member : directoryPerOrg.get(i)) {
                 int rank = OrgMemberView.MANAGER.equals(member.role()) ? 5 : 4;
                 keepStrongest(byEmail, new Row(member.userId(), member.email(), member.displayName(), member.role(),
-                        OrgMemberView.ACTIVE, member.since(), rank));
+                        OrgMemberView.ACTIVE, member.since(), null, rank));
             }
         }
         Instant now = clock.instant();
@@ -112,11 +112,11 @@ public class OrgMembersCollector {
                     // An accepted org invitation is already in the members list; a project one is how we see a curator.
                     if (toProject) {
                         keepStrongest(byEmail, new Row(null, invitation.email(), null, invitation.role(),
-                                OrgMemberView.ACTIVE, invitation.createdAt(), 3));
+                                OrgMemberView.ACTIVE, invitation.createdAt(), null, 3));
                     }
                 } else if (PENDING.equals(invitation.status()) && !isPast(invitation.expiresAt(), now)) {
                     keepStrongest(byEmail, new Row(null, invitation.email(), null, invitation.role(),
-                            OrgMemberView.INVITED, invitation.createdAt(), toProject ? 1 : 2));
+                            OrgMemberView.INVITED, invitation.createdAt(), invitation.id(), toProject ? 1 : 2));
                 }
             }
         }
@@ -154,12 +154,14 @@ public class OrgMembersCollector {
             }
             lastSeenAt = user.getLastSeenAt();
         }
-        return new OrgMemberView(row.userId(), row.email(), name, row.role(), row.status(), row.since(), lastSeenAt);
+        return new OrgMemberView(row.userId(), row.email(), name, row.role(), row.status(), row.since(), lastSeenAt,
+                row.invitationId());
     }
 
     // rank: 5 manager, 4 member, 3 curator, 2 pending org invitation, 1 pending project invitation. On a tie the
     // earlier one stays.
     private record Row(String userId, String email, String displayName, String role, String status, Instant since,
+                       String invitationId,
                        int rank) {
     }
 

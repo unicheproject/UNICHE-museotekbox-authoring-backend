@@ -13,6 +13,7 @@ import java.time.Instant;
  *       role it would give.</li>
  *   <li>{@code status}: ACTIVE (a manager, member, or curator) or INVITED (a pending invitation, not expired).</li>
  *   <li>{@code since}: when the manager or member role was granted, or when the invitation was sent.</li>
+ *   <li>{@code invitationId}: for INVITED, the pending invitation's id, which cancelling it takes; null otherwise.</li>
  *   <li>{@code lastSeenAt}: the last request the person made to Museotek Box, not to the platform as a whole; null if
  *       never.</li>
  * </ul>
@@ -24,8 +25,15 @@ public record OrgMemberView(
         String role,
         String status,
         Instant since,
-        Instant lastSeenAt
+        Instant lastSeenAt,
+        String invitationId
 ) {
+    /** Not an invitation. */
+    public OrgMemberView(String userId, String email, String displayName, String role, String status, Instant since,
+                         Instant lastSeenAt) {
+        this(userId, email, displayName, role, status, since, lastSeenAt, null);
+    }
+
     public static final String ACTIVE = "ACTIVE";
     public static final String INVITED = "INVITED";
     public static final String MANAGER = "MANAGER";

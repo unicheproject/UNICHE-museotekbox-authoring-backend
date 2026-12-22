@@ -286,6 +286,54 @@ public class CatalogueClient {
                 .body(new ParameterizedTypeReference<List<CatalogueInvitationSummaryDto>>() {}));
     }
 
+    /** Invites an email to the organisation as MANAGER or MEMBER. Manager-of-org or admin, per Catalogue. */
+    public CatalogueInvitationDto inviteToOrganisation(UUID orgId, String email, String role) {
+        return call(() -> restClient.post()
+                .uri("/api/v1/organisations/{orgId}/invitations", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .body(Map.of("email", email, "role", role))
+                .retrieve()
+                .body(CatalogueInvitationDto.class));
+    }
+
+    /** Invites an email to the project as curator. Whoever has inviteCurators on the project, per Catalogue. */
+    public CatalogueInvitationDto inviteCurator(UUID projectId, String email) {
+        return call(() -> restClient.post()
+                .uri("/api/v1/projects/{id}/invitations", projectId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .body(Map.of("email", email))
+                .retrieve()
+                .body(CatalogueInvitationDto.class));
+    }
+
+    /** Cancels a pending invitation; 409 if it isn't pending any more. Catalogue decides who may. */
+    public CatalogueInvitationSummaryDto revokeInvitation(UUID invitationId) {
+        return call(() -> restClient.post()
+                .uri("/api/v1/invitations/{id}/revoke", invitationId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .body(CatalogueInvitationSummaryDto.class));
+    }
+
+    /** Makes a manager or member of the organisation a MANAGER or MEMBER; 409 for the last manager. */
+    public CatalogueOrgMemberDto changeOrgMemberRole(UUID orgId, UUID userId, String role) {
+        return call(() -> restClient.put()
+                .uri("/api/v1/organisations/{orgId}/members/{userId}", orgId, userId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .body(Map.of("role", role))
+                .retrieve()
+                .body(CatalogueOrgMemberDto.class));
+    }
+
+    /** Removes a manager or member from the organisation; 409 for the last manager. */
+    public void removeOrgMember(UUID orgId, UUID userId) {
+        call(() -> restClient.delete()
+                .uri("/api/v1/organisations/{orgId}/members/{userId}", orgId, userId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .toBodilessEntity());
+    }
+
     public List<CatalogueManagerDto> listOrgManagers(UUID orgId) {
         return call(() -> restClient.get()
                 .uri("/api/v1/organisations/{orgId}/managers", orgId)

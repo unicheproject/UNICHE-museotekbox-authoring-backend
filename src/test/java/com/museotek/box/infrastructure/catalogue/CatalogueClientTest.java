@@ -398,6 +398,44 @@ class CatalogueClientTest {
     }
 
     @Test
+    void peopleCalls_useCataloguesMethodsPathsAndBodies() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID invitationId = UUID.randomUUID();
+        java.util.List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+        com.sun.net.httpserver.HttpHandler handler = exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes());
+            seen.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath() + " " + body);
+            if ("DELETE".equals(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(204, -1);
+                exchange.close();
+            } else {
+                respondJson(exchange, 200, Map.of("id", "x", "email", "maria@museum.gr", "role", "MEMBER"));
+            }
+        };
+        server.createContext("/api/v1/organisations", handler);
+        server.createContext("/api/v1/projects", handler);
+        server.createContext("/api/v1/invitations", handler);
+        server.start();
+        authenticateAs("manager");
+        CatalogueClient client = client();
+
+        client.inviteToOrganisation(orgId, "maria@museum.gr", "MEMBER");
+        client.inviteCurator(projectId, "eleni@museum.gr");
+        client.changeOrgMemberRole(orgId, userId, "MANAGER");
+        client.removeOrgMember(orgId, userId);
+        client.revokeInvitation(invitationId);
+
+        assertThat(seen.get(0)).startsWith("POST /api/v1/organisations/" + orgId + "/invitations ")
+                .contains("\"email\":\"maria@museum.gr\"").contains("\"role\":\"MEMBER\"");
+        assertThat(seen.get(1)).isEqualTo("POST /api/v1/projects/" + projectId + "/invitations {\"email\":\"eleni@museum.gr\"}");
+        assertThat(seen.get(2)).isEqualTo("PUT /api/v1/organisations/" + orgId + "/members/" + userId + " {\"role\":\"MANAGER\"}");
+        assertThat(seen.get(3)).isEqualTo("DELETE /api/v1/organisations/" + orgId + "/members/" + userId + " ");
+        assertThat(seen.get(4)).isEqualTo("POST /api/v1/invitations/" + invitationId + "/revoke ");
+    }
+
+    @Test
     void getMeAuthorization_secondCallWithinTtl_isServedFromCacheWithoutANetworkRoundTrip() throws Exception {
         AtomicInteger hits = new AtomicInteger();
         server.createContext("/api/v1/me/authorization", exchange -> {

@@ -95,7 +95,8 @@ Managers. Everyone in the organisation's Museotek Box work, one entry per email.
   listed once, with the strongest: `MANAGER`, then `MEMBER`, then `CURATOR`. A pending invitation shows the role it
   would give (`MANAGER`, `MEMBER` or `CURATOR`) with `status` `INVITED`.
 - `status`: `ACTIVE`, or `INVITED` for an invitation not accepted yet. For an invited person `userId`,
-  `displayName` and `lastSeenAt` are `null`.
+  `displayName` and `lastSeenAt` are `null`, and `invitationId` is the invitation's id, for cancelling it. It is
+  `null` for everyone else.
 - Only Museotek Box projects count: a curator of another tool's projects is not listed.
 
 ### `GET /organisations/{id}/projects`
@@ -113,7 +114,8 @@ Members. Only Museotek Box projects. Each project has, besides the usual fields:
 
 Managers. Body `{ "email": "maria@example.org" }`. Makes that person a manager.
 
-- The person must have signed in to the platform at least once. Otherwise `404 NOT_FOUND`.
+- The person must have signed in to the platform at least once. Otherwise `404 NOT_FOUND`: invite them instead
+  (`POST /organisations/{id}/invitations` with role `MANAGER`).
 - Works for a curator too: they become a manager and keep their curator places.
 - `409 CONFLICT`: they already manage this organisation.
 - `201` with the new manager.
@@ -124,6 +126,40 @@ Managers. `userId` from the organisation's `managers` list. `204`.
 
 - `409 CONFLICT`: they are the last manager. An organisation must keep at least one.
 - If the person was also a curator, they stay a curator.
+
+## Inviting, roles and removing people
+
+All of these are checked by the platform as well. An invitation's `token` comes back only once: the link to send is
+the Portal's `/invitations/accept?token=…`. The person signs in with the invited email and accepts there.
+
+### `POST /organisations/{id}/invitations`
+
+Managers. Body `{ "email": "maria@example.org", "role": "MANAGER" }`, role `MANAGER` or `MEMBER`. Works for someone
+who has never signed in. `201` with `{ id, orgId, projectId: null, email, role, status: "PENDING", expiresAt, token }`.
+
+### `POST /projects/{id}/invitations`
+
+Managers, and the member who created the project. Body `{ "email": "eleni@example.org" }`. Invites them as curator
+of that project. `201`, same shape, with `projectId` set and role `CURATOR`.
+
+### `PUT /organisations/{id}/members/{userId}`
+
+Managers. Body `{ "role": "MEMBER" }` or `"MANAGER"`: promotes a member or demotes a manager. `userId` from the
+members list. `200` with `{ userId, email, displayName, role, since }`.
+
+- `404 NOT_FOUND`: they are not a manager or member of this organisation. Curators can't be changed here.
+- `409 CONFLICT`: they are the last manager.
+
+### `DELETE /organisations/{id}/members/{userId}`
+
+Managers. Removes a manager or member from the organisation. `204`. `409 CONFLICT` for the last manager. Their
+curator places on projects stay.
+
+### `POST /invitations/{id}/revoke`
+
+Cancels a pending invitation; it can't be accepted any more. Managers, and for a curator invitation also the member
+who created the project. `200` with the invitation, `status` `REVOKED`. `409 CONFLICT` if it was already accepted,
+cancelled or expired. The id is the `invitationId` of an `INVITED` person in the members list.
 
 ## Logo
 
@@ -159,6 +195,8 @@ Every Box response (list, get, create, change) now also has:
   `null` if none. `currentProjectId` is still there, with the same id.
 
 ## Not available yet
+
+- Removing a curator from a project, and stopping the same email being invited twice. Asked of the platform team.
 
 - Creating user accounts, and deactivating a user. Accounts are made in the platform's login service, which the
   backend can't change yet.

@@ -76,7 +76,7 @@ class ListOrgMembersQueryTest {
                 invitation("eleni@museum.gr", "PENDING", NOW.plusSeconds(3600))));
 
         assertThat(query.execute(orgId)).containsExactly(
-                new OrgMemberView(null, "eleni@museum.gr", null, "CURATOR", "INVITED", T1, null));
+                new OrgMemberView(null, "eleni@museum.gr", null, "CURATOR", "INVITED", T1, null, "inv-eleni@museum.gr"));
     }
 
     @Test
@@ -98,7 +98,7 @@ class ListOrgMembersQueryTest {
                 new OrgMemberView(null, "nikos@museum.gr", null, "CURATOR", "ACTIVE", T1, null));
         assertThat(members.get(otherOrg)).containsExactly(
                 new OrgMemberView("u-2", "nikos@museum.gr", "Nikos", "MANAGER", "ACTIVE", T2, null),
-                new OrgMemberView(null, "eleni@museum.gr", null, "CURATOR", "INVITED", T1, null));
+                new OrgMemberView(null, "eleni@museum.gr", null, "CURATOR", "INVITED", T1, null, "inv-eleni@museum.gr"));
     }
 
     @Test
@@ -119,7 +119,7 @@ class ListOrgMembersQueryTest {
         assertThat(query.execute(orgId)).containsExactly(
                 new OrgMemberView("u-1", "maria@museum.gr", "Maria", "MANAGER", "ACTIVE", T1, null),
                 new OrgMemberView("u-2", "nikos@museum.gr", "Nikos", "MEMBER", "ACTIVE", T2, null),
-                new OrgMemberView(null, "eleni@museum.gr", null, "MANAGER", "INVITED", T1, null));
+                new OrgMemberView(null, "eleni@museum.gr", null, "MANAGER", "INVITED", T1, null, "org-inv-eleni@museum.gr"));
     }
 
     @Test
@@ -134,12 +134,12 @@ class ListOrgMembersQueryTest {
     }
 
     private CatalogueInvitationSummaryDto invitation(String email, String status, Instant expiresAt) {
-        return new CatalogueInvitationSummaryDto(UUID.randomUUID().toString(), boxProject.toString(), "Project",
+        return new CatalogueInvitationSummaryDto("inv-" + email, boxProject.toString(), "Project",
                 orgId.toString(), "Museum", email, "CURATOR", status, expiresAt, T1);
     }
 
     private CatalogueInvitationSummaryDto orgInvitation(String email, String role, String status, Instant expiresAt) {
-        return new CatalogueInvitationSummaryDto(UUID.randomUUID().toString(), null, null,
+        return new CatalogueInvitationSummaryDto("org-inv-" + email, null, null,
                 orgId.toString(), "Museum", email, role, status, expiresAt, T1);
     }
 
