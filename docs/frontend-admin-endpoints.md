@@ -1,13 +1,32 @@
 # Admin pages: users, organisations, managers, logo
 
-As of 2026-12-16. All paths start with `/api/v1` and need the bearer token. Errors use the usual body
+As of 2026-12-22. All paths start with `/api/v1` and need the bearer token. Errors use the usual body
 (`code`, `message`, `details`, `requestId`), see `error-codes.md`.
 
 Who may call what:
 
 - **platform admins**: every call here.
 - **managers**: the calls marked "managers", for the organisations they manage.
-- **members**: anyone who can see the organisation (a manager, or a curator on one of its projects).
+- **members**: anyone who can see the organisation: a manager, a member (the `MEMBER` role), or a curator on one of
+  its projects.
+
+## Roles and permissions
+
+`GET /me/authorization` tells the frontend who the signed-in person is:
+
+- `managedOrganisations`: organisation ids they manage. They see and manage every project there.
+- `memberOrganisations`: organisation ids where they have the `MEMBER` role. They may create projects there, and
+  see and edit the ones they created.
+- `createdProjects`: `[{ "projectId": "…", "orgId": "…" }]`, projects they created and still manage as creator.
+- `projectMemberships`: `[{ "projectId": "…", "orgId": "…", "role": "CURATOR" }]`, projects they are a curator of.
+
+Projects and organisations also carry `permissions`, worked out by the platform for the signed-in person. Use them
+to show or hide buttons; every call is still checked.
+
+- On a project: `{ "edit": true, "delete": false, "inviteCurators": true }`.
+- On an organisation: `{ "createProject": true, "manageMembers": false }`.
+
+`permissions` can be `null` while the platform runs an older version. Fall back to the roles above then.
 
 ## Users
 
@@ -20,7 +39,7 @@ Platform admins only. Every person who has used Museotek Box or belongs to an or
 - `lastSignInAt`: when the person last used Museotek Box. `null` if never.
 - `name`: `null` for people who have never signed in.
 - `platformAdmin`: always `null`. The backend has no way to know it yet; don't show it.
-- `organisations[].role`: `MANAGER` or `CURATOR`. `organisations[].status`: `ACTIVE` or `INVITED`.
+- `organisations[].role`: `MANAGER`, `MEMBER` or `CURATOR`. `organisations[].status`: `ACTIVE` or `INVITED`.
 - There is no user id in this list.
 
 ## Organisations
@@ -72,7 +91,9 @@ Restoring gives `409 CONFLICT` if another organisation took its slug in the mean
 
 Managers. Everyone in the organisation's Museotek Box work, one entry per email.
 
-- `role`: `MANAGER` or `CURATOR`. A person who is both is listed once, as `MANAGER`.
+- `role`: `MANAGER` or `MEMBER` of the organisation, or `CURATOR` of one of its projects. A person with several is
+  listed once, with the strongest: `MANAGER`, then `MEMBER`, then `CURATOR`. A pending invitation shows the role it
+  would give (`MANAGER`, `MEMBER` or `CURATOR`) with `status` `INVITED`.
 - `status`: `ACTIVE`, or `INVITED` for an invitation not accepted yet. For an invited person `userId`,
   `displayName` and `lastSeenAt` are `null`.
 - Only Museotek Box projects count: a curator of another tool's projects is not listed.

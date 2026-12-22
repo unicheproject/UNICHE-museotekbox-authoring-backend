@@ -8,7 +8,7 @@ import java.util.UUID;
  * One person on the platform, as far as Museotek Box can see: everyone who logged in to Museotek Box, plus everyone
  * who is a manager or was invited to a Museotek Box project of any organisation.
  * <ul>
- *   <li>{@code name}: from Catalogue for a manager, else from the person's last Museotek Box login; null if
+ *   <li>{@code name}: from Catalogue for a manager or member, else from the person's last Museotek Box login; null if
  *       neither.</li>
  *   <li>{@code platformAdmin}: always null. Catalogue only tells a caller about themselves, and has no list of
  *       admins.</li>

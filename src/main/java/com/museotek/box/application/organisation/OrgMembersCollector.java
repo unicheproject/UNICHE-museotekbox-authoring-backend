@@ -5,7 +5,7 @@ import com.museotek.box.domain.user.User;
 import com.museotek.box.infrastructure.catalogue.CatalogueCalls;
 import com.museotek.box.infrastructure.catalogue.CatalogueClient;
 import com.museotek.box.infrastructure.catalogue.CatalogueInvitationSummaryDto;
-import com.museotek.box.infrastructure.catalogue.CatalogueManagerDto;
+import com.museotek.box.infrastructure.catalogue.CatalogueOrgMemberDto;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
 import com.museotek.box.infrastructure.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,19 +26,25 @@ import java.util.function.Supplier;
 
 /**
  * Everyone associated with each of some organisations. Catalogue has no single endpoint for this, so it is put
- * together from: each org's managers (GET .../managers), plus the invitations on each org's Museotek Box projects
- * (GET /projects/{id}/invitations, one call per project; other tools' projects, such as iGuide's, are left out).
+ * together from:
+ * <ul>
+ *   <li>each org's managers and members (GET /organisations/{id}/members);</li>
+ *   <li>each org's pending invitations as manager or member (GET /organisations/{id}/invitations);</li>
+ *   <li>the invitations on each org's Museotek Box projects, which is where curators come from
+ *       (GET /projects/{id}/invitations, one call per project; other tools' projects, such as iGuide's, are left
+ *       out). Catalogue has no list of a project's curators, so an accepted invitation stands for one.</li>
+ * </ul>
  * The Catalogue calls run in three rounds, each at the same time ({@link CatalogueCalls}): every org's projects,
- * every org's managers, then every project's invitations. Names and last seen come from our {@code users} table,
- * matched by email in any letter case.
+ * every org's members, then every invitation list. Names and last seen come from our {@code users} table, matched by
+ * email in any letter case.
  * <p>
- * Per org, one row per email, the strongest one: a manager over an accepted invitation over a pending one. Revoked
- * and expired invitations, and pending ones past their expiry date, are left out.
+ * Per org, one row per email, the strongest one: manager, then member, then curator (an accepted project
+ * invitation), then a pending invitation to the org, then a pending invitation to a project. Revoked and expired
+ * invitations, and pending ones past their expiry date, are left out.
  */
 @Service
 public class OrgMembersCollector {
 
-    private static final String MANAGER = "MANAGER";
     private static final String ACCEPTED = "ACCEPTED";
     private static final String PENDING = "PENDING";
 
@@ -61,18 +67,22 @@ public class OrgMembersCollector {
     /** The members of each org, in the order of {@code orgIds}. */
     public Map<UUID, List<OrgMemberView>> forOrgs(List<UUID> orgIds) {
         List<Supplier<List<CatalogueProjectDto>>> projectCalls = new ArrayList<>();
-        List<Supplier<List<CatalogueManagerDto>>> managerCalls = new ArrayList<>();
+        List<Supplier<List<CatalogueOrgMemberDto>>> memberCalls = new ArrayList<>();
         for (UUID orgId : orgIds) {
             projectCalls.add(() -> catalogueClient.listProjectsForOrg(orgId));
-            managerCalls.add(() -> catalogueClient.listOrgManagers(orgId));
+            memberCalls.add(() -> catalogueClient.listOrgMembers(orgId));
         }
         List<List<CatalogueProjectDto>> projectsPerOrg = catalogueCalls.all(projectCalls);
-        List<List<CatalogueManagerDto>> managersPerOrg = catalogueCalls.all(managerCalls);
+        List<List<CatalogueOrgMemberDto>> directoryPerOrg = catalogueCalls.all(memberCalls);
 
-        // One invitations call per Museotek Box project of any of the orgs, all in one round: this is where the time
-        // went. invitationOrg[i] says whose project call i is for.
+        // One invitations call per org, and one per Museotek Box project of any of the orgs, all in one round: this
+        // is where the time went. invitationOrg[i] says whose call i is for.
         List<Supplier<List<CatalogueInvitationSummaryDto>>> invitationCalls = new ArrayList<>();
         List<UUID> invitationOrg = new ArrayList<>();
+        for (UUID orgId : orgIds) {
+            invitationCalls.add(() -> catalogueClient.listInvitationsForOrganisation(orgId));
+            invitationOrg.add(orgId);
+        }
         for (int i = 0; i < orgIds.size(); i++) {
             for (CatalogueProjectDto project : projectsPerOrg.get(i)) {
                 if (ToolProjects.isOurs(project, toolSlug)) {
@@ -87,21 +97,26 @@ public class OrgMembersCollector {
         Map<UUID, Map<String, Row>> rowsPerOrg = new LinkedHashMap<>();
         for (int i = 0; i < orgIds.size(); i++) {
             Map<String, Row> byEmail = rowsPerOrg.computeIfAbsent(orgIds.get(i), id -> new LinkedHashMap<>());
-            for (CatalogueManagerDto manager : managersPerOrg.get(i)) {
-                keepStrongest(byEmail, new Row(manager.userId(), manager.email(), manager.displayName(), MANAGER,
-                        OrgMemberView.ACTIVE, manager.grantedAt(), 3));
+            for (CatalogueOrgMemberDto member : directoryPerOrg.get(i)) {
+                int rank = OrgMemberView.MANAGER.equals(member.role()) ? 5 : 4;
+                keepStrongest(byEmail, new Row(member.userId(), member.email(), member.displayName(), member.role(),
+                        OrgMemberView.ACTIVE, member.since(), rank));
             }
         }
         Instant now = clock.instant();
         for (int i = 0; i < invitationsPerProject.size(); i++) {
             Map<String, Row> byEmail = rowsPerOrg.get(invitationOrg.get(i));
             for (CatalogueInvitationSummaryDto invitation : invitationsPerProject.get(i)) {
+                boolean toProject = invitation.projectId() != null;
                 if (ACCEPTED.equals(invitation.status())) {
-                    keepStrongest(byEmail, new Row(null, invitation.email(), null, invitation.role(),
-                            OrgMemberView.ACTIVE, invitation.createdAt(), 2));
+                    // An accepted org invitation is already in the members list; a project one is how we see a curator.
+                    if (toProject) {
+                        keepStrongest(byEmail, new Row(null, invitation.email(), null, invitation.role(),
+                                OrgMemberView.ACTIVE, invitation.createdAt(), 3));
+                    }
                 } else if (PENDING.equals(invitation.status()) && !isPast(invitation.expiresAt(), now)) {
                     keepStrongest(byEmail, new Row(null, invitation.email(), null, invitation.role(),
-                            OrgMemberView.INVITED, invitation.createdAt(), 1));
+                            OrgMemberView.INVITED, invitation.createdAt(), toProject ? 1 : 2));
                 }
             }
         }
@@ -142,7 +157,8 @@ public class OrgMembersCollector {
         return new OrgMemberView(row.userId(), row.email(), name, row.role(), row.status(), row.since(), lastSeenAt);
     }
 
-    // rank: 3 manager, 2 accepted invitation, 1 pending invitation. On a tie the earlier one stays.
+    // rank: 5 manager, 4 member, 3 curator, 2 pending org invitation, 1 pending project invitation. On a tie the
+    // earlier one stays.
     private record Row(String userId, String email, String displayName, String role, String status, Instant since,
                        int rank) {
     }

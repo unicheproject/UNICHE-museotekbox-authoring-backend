@@ -4,7 +4,7 @@ import com.museotek.box.domain.user.User;
 import com.museotek.box.infrastructure.catalogue.CatalogueCalls;
 import com.museotek.box.infrastructure.catalogue.CatalogueClient;
 import com.museotek.box.infrastructure.catalogue.CatalogueInvitationSummaryDto;
-import com.museotek.box.infrastructure.catalogue.CatalogueManagerDto;
+import com.museotek.box.infrastructure.catalogue.CatalogueOrgMemberDto;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
 import com.museotek.box.infrastructure.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -44,8 +44,8 @@ class ListOrgMembersQueryTest {
     void managersAndInvitees_onlyFromMuseotekBoxProjects_withStatusNameAndLastSeen() {
         when(catalogueClient.listProjectsForOrg(orgId)).thenReturn(List.of(
                 project(boxProject, "museotekbox"), project(iguideProject, "iguide"), project(otherBoxProject, "museotekbox")));
-        when(catalogueClient.listOrgManagers(orgId)).thenReturn(List.of(
-                new CatalogueManagerDto("u-1", "maria@museum.gr", "Maria", T1)));
+        when(catalogueClient.listOrgMembers(orgId)).thenReturn(List.of(
+                new CatalogueOrgMemberDto("u-1", "maria@museum.gr", "Maria", "MANAGER", T1)));
         when(catalogueClient.listInvitationsForProject(boxProject)).thenReturn(List.of(
                 invitation("Nikos@Museum.gr", "ACCEPTED", null),
                 invitation("maria@museum.gr", "ACCEPTED", null),
@@ -84,8 +84,8 @@ class ListOrgMembersQueryTest {
         UUID otherOrg = UUID.randomUUID();
         when(catalogueClient.listProjectsForOrg(orgId)).thenReturn(List.of(project(boxProject, "museotekbox")));
         when(catalogueClient.listProjectsForOrg(otherOrg)).thenReturn(List.of(project(otherBoxProject, "museotekbox")));
-        when(catalogueClient.listOrgManagers(otherOrg)).thenReturn(List.of(
-                new CatalogueManagerDto("u-2", "nikos@museum.gr", "Nikos", T2)));
+        when(catalogueClient.listOrgMembers(otherOrg)).thenReturn(List.of(
+                new CatalogueOrgMemberDto("u-2", "nikos@museum.gr", "Nikos", "MANAGER", T2)));
         when(catalogueClient.listInvitationsForProject(boxProject)).thenReturn(List.of(
                 invitation("nikos@museum.gr", "ACCEPTED", null)));
         when(catalogueClient.listInvitationsForProject(otherBoxProject)).thenReturn(List.of(
@@ -102,6 +102,27 @@ class ListOrgMembersQueryTest {
     }
 
     @Test
+    void members_andPendingOrgInvitations_rankBelowManagersAndAboveCurators() {
+        when(catalogueClient.listProjectsForOrg(orgId)).thenReturn(List.of(project(boxProject, "museotekbox")));
+        when(catalogueClient.listOrgMembers(orgId)).thenReturn(List.of(
+                new CatalogueOrgMemberDto("u-1", "maria@museum.gr", "Maria", "MANAGER", T1),
+                new CatalogueOrgMemberDto("u-2", "nikos@museum.gr", "Nikos", "MEMBER", T2)));
+        when(catalogueClient.listInvitationsForOrganisation(orgId)).thenReturn(List.of(
+                orgInvitation("eleni@museum.gr", "MANAGER", "PENDING", NOW.plusSeconds(3600)),
+                orgInvitation("nikos@museum.gr", "MANAGER", "PENDING", NOW.plusSeconds(3600)),
+                orgInvitation("old@museum.gr", "MEMBER", "ACCEPTED", null),
+                orgInvitation("late@museum.gr", "MEMBER", "PENDING", NOW.minusSeconds(60))));
+        when(catalogueClient.listInvitationsForProject(boxProject)).thenReturn(List.of(
+                invitation("nikos@museum.gr", "ACCEPTED", null),
+                invitation("eleni@museum.gr", "PENDING", NOW.plusSeconds(3600))));
+
+        assertThat(query.execute(orgId)).containsExactly(
+                new OrgMemberView("u-1", "maria@museum.gr", "Maria", "MANAGER", "ACTIVE", T1, null),
+                new OrgMemberView("u-2", "nikos@museum.gr", "Nikos", "MEMBER", "ACTIVE", T2, null),
+                new OrgMemberView(null, "eleni@museum.gr", null, "MANAGER", "INVITED", T1, null));
+    }
+
+    @Test
     void anOrgWithNoOne_doesNotLookUpUsers() {
         assertThat(query.execute(orgId)).isEmpty();
         verify(userRepository, never()).findByLowerCaseEmailIn(any());
@@ -115,6 +136,11 @@ class ListOrgMembersQueryTest {
     private CatalogueInvitationSummaryDto invitation(String email, String status, Instant expiresAt) {
         return new CatalogueInvitationSummaryDto(UUID.randomUUID().toString(), boxProject.toString(), "Project",
                 orgId.toString(), "Museum", email, "CURATOR", status, expiresAt, T1);
+    }
+
+    private CatalogueInvitationSummaryDto orgInvitation(String email, String role, String status, Instant expiresAt) {
+        return new CatalogueInvitationSummaryDto(UUID.randomUUID().toString(), null, null,
+                orgId.toString(), "Museum", email, role, status, expiresAt, T1);
     }
 
     private static User user(String email, String name, Instant lastSeenAt) {

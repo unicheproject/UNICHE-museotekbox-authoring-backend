@@ -267,6 +267,25 @@ public class CatalogueClient {
                 .body(new ParameterizedTypeReference<List<CatalogueInvitationSummaryDto>>() {}));
     }
 
+    /** The organisation's managers and members (not curators). Manager-of-org or admin only. */
+    public List<CatalogueOrgMemberDto> listOrgMembers(UUID orgId) {
+        return call(() -> restClient.get()
+                .uri("/api/v1/organisations/{orgId}/members", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<CatalogueOrgMemberDto>>() {}));
+    }
+
+    /** The organisation's own invitations (as MANAGER or MEMBER, no project), in any status. Manager-of-org or
+     * admin only. */
+    public List<CatalogueInvitationSummaryDto> listInvitationsForOrganisation(UUID orgId) {
+        return call(() -> restClient.get()
+                .uri("/api/v1/organisations/{orgId}/invitations", orgId)
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<CatalogueInvitationSummaryDto>>() {}));
+    }
+
     public List<CatalogueManagerDto> listOrgManagers(UUID orgId) {
         return call(() -> restClient.get()
                 .uri("/api/v1/organisations/{orgId}/managers", orgId)
