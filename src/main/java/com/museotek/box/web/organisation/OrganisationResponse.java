@@ -9,11 +9,23 @@ import java.util.List;
 /**
  * An organisation. hasImage: it has a logo, at {@code GET /organisations/{id}/image}. managers, experiences, boxes and
  * pieces are filled in only for an organisation the caller can manage (every one, for a platform admin), and null
- * otherwise. A manager's userId is what removing them takes.
+ * otherwise. A manager's userId is what removing them takes. permissions: what the caller may do in the organisation,
+ * as Catalogue works it out (a hint for the UI; every action is still checked); null if Catalogue didn't send it.
  */
 public record OrganisationResponse(String id, String name, String slug, String status, boolean hasImage,
-                                   Instant createdAt,
+                                   Instant createdAt, Permissions permissions,
                                    List<Manager> managers, Integer experiences, Long boxes, Long pieces) {
+
+    public record Permissions(boolean createProject, boolean manageMembers) {
+
+        static Permissions from(CatalogueOrganisationDto.Permissions permissions) {
+            if (permissions == null) {
+                return null;
+            }
+            return new Permissions(permissions.createProject(), permissions.manageMembers());
+        }
+    }
+
 
     public record Manager(String userId, String name, String email) {
     }
@@ -23,10 +35,11 @@ public record OrganisationResponse(String id, String name, String slug, String s
         OrganisationView.Details details = view.details();
         if (details == null) {
             return new OrganisationResponse(dto.id(), dto.name(), dto.slug(), dto.status(), dto.hasImage(),
-                    dto.createdAt(), null, null, null, null);
+                    dto.createdAt(), Permissions.from(dto.permissions()), null, null, null, null);
         }
         List<Manager> managers = details.managers().stream().map(m -> new Manager(m.userId(), m.name(), m.email())).toList();
         return new OrganisationResponse(dto.id(), dto.name(), dto.slug(), dto.status(), dto.hasImage(),
-                dto.createdAt(), managers, details.experiences(), details.boxes(), details.pieces());
+                dto.createdAt(), Permissions.from(dto.permissions()), managers, details.experiences(), details.boxes(),
+                details.pieces());
     }
 }

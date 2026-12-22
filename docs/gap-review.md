@@ -218,57 +218,56 @@ Second pass, looking for rules that are stricter than real use needs, or two par
 ---
 
 
-🟢 ΦΑΣΗ 1: Εύκολα (για τις σελίδες που υπάρχουν ήδη)
+🟢 ΦΑΣΗ 1: Εύκολα (για τις σελίδες που υπάρχουν ήδη) — ✅ ολοκληρώθηκε
 
-1. Λίστα όλων των χρηστών
+1. ✅ Λίστα όλων των χρηστών
    → GET /users  { name, email, platformAdmin, organisations[{orgId, orgName, role}], status, lastSignInAt }
 
-2. Στη λίστα οργανισμών να έρχονται και managers, ημερομηνία, πλήθη
+2. ✅ Στη λίστα οργανισμών να έρχονται και managers, ημερομηνία, πλήθη
    → GET /organisations  + managers[{name, email}], createdAt, boxes, pieces, experiences
 
-3. Διόρθωση μελών οργανισμού: σωστός ρόλος (τώρα όλοι CURATOR), όνομα για όλους,
+3. ✅ Διόρθωση μελών οργανισμού: σωστός ρόλος (τώρα όλοι CURATOR), όνομα για όλους,
    status, τελευταία είσοδος, μόνο Museotek Box (τώρα και iGuide), πιο γρήγορο (τώρα 7–16 δευτ.)
    → GET /organisations/{id}/members
 
-4. Στο κουτί: αν έχει οθόνη, και τι παίζει με όνομα
+4. ✅ Στο κουτί: αν έχει οθόνη, και τι παίζει με όνομα
    → …/boxes  + hasDisplay, currentProject{id, name}
 
-5. Στις εμπειρίες: αν είναι δημοσιευμένη, σε ποια κουτιά είναι, μόνο Museotek Box
+5. ✅ Στις εμπειρίες: αν είναι δημοσιευμένη, σε ποια κουτιά είναι, μόνο Museotek Box
    → GET /organisations/{id}/projects  + published, boxes[{id, name}]
 
-6. Όνομα για κάθε είδος κάρτας (π.χ. "Coloured card")
-   → GET /scan-objects/kinds  + label
 
-🟡 ΦΑΣΗ 2: Ενέργειες (μέσω Catalogue/Keycloak)
+🟡 ΦΑΣΗ 2: Ενέργειες (μέσω Catalogue/Keycloak) — ✅ ολοκληρώθηκε
 
-7.  Νέος οργανισμός                 → POST /organisations  {name, slug}
-8.  Αλλαγή ονόματος / status        → PATCH /organisations/{id}
-9.  Προσθήκη / αφαίρεση manager     → POST / DELETE /organisations/{id}/managers
-10. Απενεργοποίηση χρήστη           → POST /users/{id}/deactivate, /reactivate
-11. Logo οργανισμού                 → passthrough του image του Catalogue
+6.  ✅ Νέος οργανισμός                 → POST /organisations  {name, slug}
+7.  ✅ Αλλαγή ονόματος / status        → PATCH /organisations/{id} (μόνο όνομα· αντί για status: DELETE / restore)
+8.  ✅ Προσθήκη / αφαίρεση manager     → POST / DELETE /organisations/{id}/managers
+9.  ✅ Logo οργανισμού                 → passthrough του image του Catalogue
 
 🔴 ΦΑΣΗ 3: Αποθήκη, κάρτες, sets (θέλει συζήτηση, αλλάζει τη βάση)
 
 Ιδέα: η εταιρεία κρατάει κουτιά και κάρτες σε αποθήκη και τα δίνει σε μουσεία.
 
-12. Αποθήκη κουτιών
+10. Αποθήκη κουτιών
     Σήμερα: κάθε κουτί πρέπει να ανήκει σε οργανισμό.
     Θέλουμε: κουτί χωρίς οργανισμό, και δώσε / μετέφερε / πάρε πίσω.
     → boxes.org_id nullable, POST /boxes, PUT /boxes/{id}/organisation, GET /boxes
 
-13. Κατάλογος καρτών
+11. ✅ Κατάλογος καρτών — υπάρχει ήδη: κάθε γραμμή set / παραγγελίας έχει σχέδιο με όνομα και εικόνα,
+    και η κάρτα έχει kind + type. Όνομα στην κάρτα δεν χρειάζεται.
     Σήμερα: η κάρτα έχει μόνο kind, type, rfidTag, χωρίς όνομα.
     Θέλουμε: είδος με όνομα και εικόνα (π.χ. "Ρέπλικα Ακρόπολη").
     → GET / POST / PUT /card-designs
 
-14. Κομμάτια στην αποθήκη
+12. ❌ Κομμάτια στην αποθήκη — δεν χρειάζεται (δεν έχουμε αποθήκη)
     Σήμερα: κάθε κάρτα πρέπει να ανήκει σε οργανισμό, χωρίς αριθμό.
     Θέλουμε: "φτιάξε 10 κομμάτια" με RFID και αριθμό (#001), στην αποθήκη,
     και δώσε / πάρε πίσω.
     → scan_objects.org_id nullable, POST /card-designs/{id}/pieces,
     PUT /scan-objects/{id}/organisation, GET /scan-objects (με αναζήτηση RFID)
 
-15. Sets
+13. ✅ Sets — υπάρχει ήδη: sets {design, quantity}, παραγγελία από set, fulfil με RFID ανά γραμμή.
+    Η κάρτα δεν χρειάζεται να ξέρει το set της (ένα σχέδιο μπορεί να είναι σε πολλά sets).
     Σήμερα: παραγγελία + fulfil φτιάχνει ΝΕΕΣ κάρτες χωρίς RFID. Η κάρτα δεν ξέρει
     από ποιο set ήρθε.
     Θέλουμε: set από είδη του καταλόγου, "Give set" από την αποθήκη (με κουτί αν θέλουμε),
@@ -277,5 +276,58 @@ Second pass, looking for rules that are stricter than real use needs, or two par
     POST /given-sets/{id}/take-back, setId στην κάρτα
     ❓ Τι κάνουμε με το σημερινό order + fulfil;
 
-16. Όλα τα σύνολα του Overview σε μία κλήση
+14. Όλα τα σύνολα του Overview σε μία κλήση
     → GET /platform/summary
+
+🔵 ΦΑΣΗ 4: Όσα δεν έγιναν λόγω Catalogue
+
+Το Catalogue είναι δικό μας, οπότε τα κενά του τα διορθώνουμε εμείς, στο Catalogue.
+
+Άτομα και ρόλοι (Catalogue)
+
+15. Email προσκλήσεων
+    Σήμερα: δεν στέλνεται email. Το Portal δείχνει ένα link που πρέπει να αντιγραφεί με το χέρι.
+    → αποστολή email από το Catalogue όταν φτιάχνεται πρόσκληση (θέλει SMTP).
+
+16. Αφαίρεση curator
+    Σήμερα: τίποτα δεν διαγράφει ένα ProjectMembership. Αφαιρούνται μόνο οι managers.
+    → Catalogue: DELETE για μέλος project. Μετά, passthrough σε εμάς.
+
+17. Ακύρωση πρόσκλησης
+    Σήμερα: το status REVOKED υπάρχει, αλλά τίποτα δεν το ορίζει.
+    → Catalogue: endpoint που βάζει REVOKED. Μετά, passthrough σε εμάς.
+
+18. Προσθήκη manager που δεν έχει μπει ακόμα
+    Σήμερα: το Catalogue απαντά 404 μέχρι το άτομο να συνδεθεί μία φορά.
+    → Catalogue: πρόσκληση manager με email, όπως για τους curators.
+
+19. platformAdmin στο GET /users
+    Σήμερα: πάντα null. Το Catalogue το λέει μόνο για τον χρήστη που κάνει την κλήση.
+    → Catalogue: να το δίνει στη λίστα χρηστών. Ή σε εμάς: το κρατάμε στον πίνακα users
+    σε κάθε κλήση (όπως το lastSeenAt), σωστό για όσους έχουν χρησιμοποιήσει το Museotek Box.
+
+20. Ταχύτητα της λίστας μελών (#3)
+    Σήμερα: δεν υπάρχει endpoint για τα μέλη ενός project. Τα μαζεύουμε από τις προσκλήσεις
+    κάθε project, με έως 8 παράλληλες κλήσεις.
+    → Catalogue: endpoint με τα μέλη όλων των projects ενός οργανισμού, σε μία κλήση.
+
+Οργανισμοί
+
+21. Το slug δεν αλλάζει μετά τη δημιουργία του οργανισμού.
+    Είναι επιλογή του Catalogue, μένει όπως είναι.
+
+22. Λάθος slug επιστρέφει 502 UPSTREAM_INVALID_RESPONSE αντί για σφάλμα επικύρωσης.
+    Το Catalogue απαντά 400, αλλά εμείς δεν διαβάζουμε την απάντηση.
+    → σε εμάς: ίδιος έλεγχος slug πριν την κλήση ([a-z0-9][a-z0-9-]{1,62}), ή να περνάμε το 400 του Catalogue.
+
+23. Managers και πλήθη φαίνονται μόνο σε managers και platform admins (για τους άλλους null).
+    Είναι αποδεκτό όπως είναι.
+
+Projects
+
+24. Projects που διαγράφονται εκτός του εργαλείου μας
+    Σήμερα: δεν μπορούμε να φτιάξουμε την περιοδική εργασία που θα τα εντόπιζε.
+    → Catalogue: GET /tools/{slug}/projects. Μετά, περιοδική εργασία σε εμάς.
+
+Τα 15–18 μπλοκάρουν πραγματική χρήση. Τα 19, 20 και 24 αφορούν πληροφορίες που λείπουν ή ταχύτητα.
+Τα 21–23 είναι ιδιαιτερότητες.

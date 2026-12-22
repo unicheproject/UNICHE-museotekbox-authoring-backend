@@ -2,6 +2,7 @@ package com.museotek.box.web.organisation;
 
 import com.museotek.box.application.project.OrgProjectView;
 import com.museotek.box.infrastructure.catalogue.CatalogueProjectDto;
+import com.museotek.box.web.project.ProjectResponse;
 
 import java.time.Instant;
 import java.util.List;
@@ -19,6 +20,7 @@ public record OrgProjectResponse(
         String toolSlug,
         Instant createdAt,
         Instant updatedAt,
+        ProjectResponse.Permissions permissions,
         boolean published,
         List<BoxRef> boxes
 ) {
@@ -29,6 +31,7 @@ public record OrgProjectResponse(
         CatalogueProjectDto dto = view.project();
         List<BoxRef> boxes = view.boxes().stream().map(box -> new BoxRef(box.id(), box.name())).toList();
         return new OrgProjectResponse(dto.id(), dto.orgId(), dto.name(), dto.slug(), dto.status(), dto.tool().slug(),
-                dto.createdAt(), dto.updatedAt(), view.published(), boxes);
+                dto.createdAt(), dto.updatedAt(), ProjectResponse.Permissions.from(dto.permissions()), view.published(),
+                boxes);
     }
 }

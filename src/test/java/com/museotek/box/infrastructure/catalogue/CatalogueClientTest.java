@@ -355,6 +355,49 @@ class CatalogueClientTest {
     }
 
     @Test
+    void catalogueMemberRoleFields_areRead_andMissingOnesAreEmptyOrNull() throws Exception {
+        UUID projectId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        Map<String, Object> project = new java.util.HashMap<>(projectBody(projectId, orgId, "Ancient Egypt Wing"));
+        project.put("permissions", Map.of("edit", true, "delete", false, "inviteCurators", true));
+        Map<String, Object> organisation = new java.util.HashMap<>(organisationBody(orgId, "Benaki Museum"));
+        organisation.put("permissions", Map.of("createProject", true, "manageMembers", false));
+        server.createContext("/api/v1/projects/" + projectId, exchange -> respondJson(exchange, 200, project));
+        server.createContext("/api/v1/organisations/" + orgId, exchange -> respondJson(exchange, 200, organisation));
+        server.createContext("/api/v1/me/authorization", exchange -> respondJson(exchange, 200, Map.of(
+                "subject", "user-1",
+                "platformAdmin", false,
+                "managedOrganisations", java.util.List.of(),
+                "projectMemberships", java.util.List.of(),
+                "memberOrganisations", java.util.List.of(orgId.toString()),
+                "createdProjects", java.util.List.of(Map.of("projectId", projectId.toString(), "orgId", orgId.toString())),
+                "etag", "etag-1",
+                "ttlSeconds", 60)));
+        UUID oldProjectId = UUID.randomUUID();
+        server.createContext("/api/v1/projects/" + oldProjectId, exchange ->
+                respondJson(exchange, 200, projectBody(oldProjectId, orgId, "No permissions")));
+        server.start();
+        authenticateAs("user-1");
+        CatalogueClient client = client();
+
+        assertThat(client.getProject(projectId).permissions())
+                .isEqualTo(new CatalogueProjectDto.Permissions(true, false, true));
+        assertThat(client.getOrganisation(orgId).permissions())
+                .isEqualTo(new CatalogueOrganisationDto.Permissions(true, false));
+        CatalogueMeAuthorizationDto me = client.getMeAuthorization();
+        assertThat(me.memberOrganisations()).containsExactly(orgId.toString());
+        assertThat(me.createdProjects())
+                .containsExactly(new CatalogueMeAuthorizationDto.CreatedProjectView(projectId.toString(), orgId.toString()));
+
+        // An older Catalogue that sends none of these.
+        assertThat(client.getProject(oldProjectId).permissions()).isNull();
+        CatalogueMeAuthorizationDto old = new CatalogueMeAuthorizationDto("user-2", false, java.util.List.of(),
+                java.util.List.of(), null, null, "etag-2", 60);
+        assertThat(old.memberOrganisations()).isEmpty();
+        assertThat(old.createdProjects()).isEmpty();
+    }
+
+    @Test
     void getMeAuthorization_secondCallWithinTtl_isServedFromCacheWithoutANetworkRoundTrip() throws Exception {
         AtomicInteger hits = new AtomicInteger();
         server.createContext("/api/v1/me/authorization", exchange -> {
