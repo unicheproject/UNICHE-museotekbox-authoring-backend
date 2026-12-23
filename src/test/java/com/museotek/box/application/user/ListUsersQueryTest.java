@@ -44,7 +44,7 @@ class ListUsersQueryTest {
         when(collector.forOrgs(List.of(museumA, museumB))).thenReturn(Map.of(
                 museumA, List.of(
                         new OrgMemberView("u-1", "maria@museum.gr", "Maria", "MANAGER", "ACTIVE", T1, T2),
-                        new OrgMemberView(null, "eleni@museum.gr", null, "CURATOR", "INVITED", T1, null)),
+                        new OrgMemberView(null, "eleni@museum.gr", null, "CURATOR", "INVITED", T1, null, "inv-1")),
                 museumB, List.of(
                         new OrgMemberView(null, "Maria@Museum.gr", "Maria K.", "CURATOR", "ACTIVE", T1, T2))));
         when(userRepository.findAll()).thenReturn(List.of(
@@ -55,13 +55,14 @@ class ListUsersQueryTest {
         List<UserView> users = query.execute();
 
         assertThat(users).containsExactly(
-                new UserView(null, null, null, List.of(), "ACTIVE", T1),
-                new UserView(null, "eleni@museum.gr", null,
-                        List.of(new UserView.Membership(museumA, "Museum A", "CURATOR", "INVITED")), "INVITED", null),
-                new UserView("Kostas", "kostas@mobics.gr", null, List.of(), "ACTIVE", T1),
-                new UserView("Maria", "maria@museum.gr", null, List.of(
-                        new UserView.Membership(museumA, "Museum A", "MANAGER", "ACTIVE"),
-                        new UserView.Membership(museumB, "Museum B", "CURATOR", "ACTIVE")), "ACTIVE", T2));
+                new UserView(null, null, null, null, List.of(), "ACTIVE", T1),
+                new UserView(null, null, "eleni@museum.gr", null,
+                        List.of(new UserView.Membership(museumA, "Museum A", "CURATOR", "INVITED", "inv-1")), "INVITED",
+                        null),
+                new UserView(null, "Kostas", "kostas@mobics.gr", null, List.of(), "ACTIVE", T1),
+                new UserView("u-1", "Maria", "maria@museum.gr", null, List.of(
+                        new UserView.Membership(museumA, "Museum A", "MANAGER", "ACTIVE", null),
+                        new UserView.Membership(museumB, "Museum B", "CURATOR", "ACTIVE", null)), "ACTIVE", T2));
     }
 
     @Test

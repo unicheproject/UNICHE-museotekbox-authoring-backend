@@ -40,7 +40,9 @@ Platform admins only. Every person who has used Museotek Box or belongs to an or
 - `name`: `null` for people who have never signed in.
 - `platformAdmin`: always `null`. The backend has no way to know it yet; don't show it.
 - `organisations[].role`: `MANAGER`, `MEMBER` or `CURATOR`. `organisations[].status`: `ACTIVE` or `INVITED`.
-- There is no user id in this list.
+- `userId`: what changing a role or removing someone takes. Set for anyone who is a manager or member somewhere;
+  `null` for someone who is only a curator or only invited.
+- `organisations[].invitationId`: for an `INVITED` entry, the invitation's id, for cancelling it. `null` otherwise.
 
 ## Organisations
 

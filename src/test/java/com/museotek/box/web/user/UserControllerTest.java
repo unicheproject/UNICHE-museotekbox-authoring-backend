@@ -28,12 +28,13 @@ class UserControllerTest {
     @Test
     void list_returnsEachUserWithTheirOrganisations() throws Exception {
         UUID orgId = UUID.randomUUID();
-        when(listUsersQuery.execute()).thenReturn(List.of(new UserView("Maria", "maria@museum.gr", null,
-                List.of(new UserView.Membership(orgId, "Museum A", "MANAGER", "ACTIVE")), "ACTIVE",
+        when(listUsersQuery.execute()).thenReturn(List.of(new UserView("u-1", "Maria", "maria@museum.gr", null,
+                List.of(new UserView.Membership(orgId, "Museum A", "MANAGER", "ACTIVE", null)), "ACTIVE",
                 Instant.parse("2026-11-02T10:00:00Z"))));
 
         mockMvc.perform(get("/api/v1/users"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].userId").value("u-1"))
                 .andExpect(jsonPath("$[0].name").value("Maria"))
                 .andExpect(jsonPath("$[0].email").value("maria@museum.gr"))
                 .andExpect(jsonPath("$[0].organisations[0].orgId").value(orgId.toString()))

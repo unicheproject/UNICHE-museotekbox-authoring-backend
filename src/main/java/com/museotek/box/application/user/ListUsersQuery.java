@@ -63,7 +63,11 @@ public class ListUsersQuery {
             UUID orgId = UUID.fromString(org.id());
             for (OrgMemberView member : membersPerOrg.getOrDefault(orgId, List.of())) {
                 Person person = people.computeIfAbsent(OrgMembersCollector.key(member.email()), k -> new Person());
-                person.memberships.add(new UserView.Membership(orgId, org.name(), member.role(), member.status()));
+                person.memberships.add(new UserView.Membership(orgId, org.name(), member.role(), member.status(),
+                        member.invitationId()));
+                if (person.userId == null) {
+                    person.userId = member.userId();
+                }
                 if (person.email == null) {
                     person.email = member.email();
                 }
@@ -90,6 +94,7 @@ public class ListUsersQuery {
     // Everything known about one email, gathered before it becomes a UserView.
     private static final class Person {
         private User user;
+        private String userId;
         private String email;
         private String memberName;
         private final List<UserView.Membership> memberships = new ArrayList<>();
@@ -109,7 +114,7 @@ public class ListUsersQuery {
             }
             boolean active = user != null
                     || memberships.stream().anyMatch(m -> OrgMemberView.ACTIVE.equals(m.status()));
-            return new UserView(name, shownEmail, null, List.copyOf(memberships),
+            return new UserView(userId, name, shownEmail, null, List.copyOf(memberships),
                     active ? OrgMemberView.ACTIVE : OrgMemberView.INVITED, lastSignInAt);
         }
     }
